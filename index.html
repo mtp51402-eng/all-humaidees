@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>All Humaidees — ഹുമൈദി പൂർവ്വ വിദ്യാർത്ഥി കൂട്ടായ്മ</title>
+<meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+
+<div class="bar">
+  <div class="brand"><span class="tri"><i></i><i></i><i></i></span> All Humaidees</div>
+  <div class="topnav">
+    <button class="navbtn active" data-tab="home">ഹോം</button>
+    <button class="navbtn" data-tab="register">രജിസ്ട്രേഷൻ</button>
+    <button class="navbtn" data-tab="directory">ഹുമൈദി ഡയറക്ടറി</button>
+    <button class="navbtn" data-tab="announce">അറിയിപ്പുകൾ</button>
+    <a class="navbtn" href="admin.html" style="text-decoration:none;display:inline-block">അഡ്മിൻ</a>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- HOME -->
+  <section id="tab-home">
+    <h1>All Humaidees</h1>
+    <p class="sub">ഹുമൈദി കോഴ്സ് പൂർത്തിയാക്കിയ എല്ലാവരെയും ഒരു കുടക്കീഴിൽ ബന്ധിപ്പിക്കുന്ന പൂർവ്വ വിദ്യാർത്ഥി കൂട്ടായ്മ. നിങ്ങളുടെ വിവരങ്ങൾ രജിസ്റ്റർ ചെയ്യുക, ജില്ലാ/പൊതു അറിയിപ്പുകൾ കാണുക.</p>
+    <div class="hcards">
+      <button class="hcard" data-goto="register">
+        <span class="ic reg">📝</span>
+        <span><b>പുതിയ രജിസ്ട്രേഷൻ</b><small>നിങ്ങളുടെ വിവരങ്ങൾ ചേർക്കുക</small></span>
+      </button>
+      <button class="hcard" data-goto="directory">
+        <span class="ic adm">📒</span>
+        <span><b>ഹുമൈദി ഡയറക്ടറി</b><small>എല്ലാ ഹുമൈദികളുടെയും പേര്/നമ്പർ/അഡ്രസ്സ്/ബ്ലഡ് ഗ്രൂപ്പ്</small></span>
+      </button>
+      <button class="hcard" data-goto="announce">
+        <span class="ic ann">📢</span>
+        <span><b>അറിയിപ്പുകൾ</b><small>കമ്മിറ്റിയുടെ നിർദ്ദേശങ്ങൾ കാണുക</small></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- REGISTER -->
+  <section id="tab-register" hidden>
+    <h1>രജിസ്ട്രേഷൻ ഫോം</h1>
+    <p class="sub">എല്ലാ വിവരങ്ങളും കൃത്യമായി പൂരിപ്പിക്കുക. സമർപ്പിച്ചതിന് ശേഷം നിങ്ങളുടെ ജില്ലാ/മെയിൻ കമ്മിറ്റി പരിശോധിച്ച് അംഗീകരിച്ചതിന് ശേഷമായിരിക്കും ലിസ്റ്റിൽ ഉൾപ്പെടുക.</p>
+    <form id="regForm" class="card">
+
+      <label>പൂർണ്ണമായ പേര് <span style="color:#c0392b">*</span></label>
+      <input id="f_name" required placeholder="പേര് എഴുതുക">
+
+      <label>ഫോൺ നമ്പർ (WhatsApp) <span style="color:#c0392b">*</span></label>
+      <input id="f_phone" required type="tel" inputmode="numeric" maxlength="10" placeholder="10 അക്ക മൊബൈൽ നമ്പർ">
+      <div class="err" id="err_phone" hidden>ദയവായി ശരിയായ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക</div>
+
+      <label>ജില്ല <span style="color:#c0392b">*</span></label>
+      <select id="f_district" required><option value="">തിരഞ്ഞെടുക്കുക</option></select>
+
+      <label>ബാച്ച് (ഹുമൈദി കോഴ്സ് പൂർത്തിയാക്കിയ വർഷം) <span style="color:#c0392b">*</span></label>
+      <input id="f_batch" required type="number" min="1980" max="2100" placeholder="ഉദാ: 2015">
+
+      <label>പഠന വിഭാഗം <span style="color:#c0392b">*</span></label>
+      <div class="radiorow" id="f_studytype"></div>
+
+      <div id="prevInstWrap" hidden>
+        <label>ഹുമൈദി കോഴ്സിന് മുമ്പ് എവിടെയാണ് പഠിച്ചത്? <span style="color:#c0392b">*</span></label>
+        <input id="f_prevInstitution" placeholder="സ്ഥാപനത്തിന്റെ പേര്">
+      </div>
+
+      <label>വൈവാഹിക നില</label>
+      <div class="radiorow" id="f_marital"></div>
+
+      <div class="grid2">
+        <div>
+          <label>ഇപ്പോഴത്തെ ജോലി / തൊഴിൽ</label>
+          <input id="f_job" placeholder="ഉദാ: ഖത്തീബ്, അധ്യാപകൻ, വ്യാപാരം...">
+        </div>
+        <div>
+          <label>ജോലി സ്ഥലം</label>
+          <input id="f_jobplace" placeholder="സ്ഥലം / നാട്">
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label>മതപരമായ തുടർ വിദ്യാഭ്യാസം <small>(ഉണ്ടെങ്കിൽ)</small></label>
+          <input id="f_religiousEdu" placeholder="ഉദാ: ഉപരിപഠനം / ദർസ്">
+        </div>
+        <div>
+          <label>ഭൗതിക വിദ്യാഭ്യാസം <small>(ഉണ്ടെങ്കിൽ)</small></label>
+          <input id="f_secularEdu" placeholder="ഉദാ: ഡിഗ്രി, ബിരുദാനന്തരം...">
+        </div>
+      </div>
+
+      <label>ബ്ലഡ് ഗ്രൂപ്പ്</label>
+      <select id="f_blood"><option value="">അറിയില്ല / പറയാൻ ആഗ്രഹിക്കുന്നില്ല</option></select>
+
+      <label>വിലാസം</label>
+      <textarea id="f_address" placeholder="വീട്ടുപേര്, സ്ഥലം, പോസ്റ്റ്"></textarea>
+
+      <button type="submit" class="btn">സമർപ്പിക്കുക</button>
+      <div class="err" id="regErr" hidden></div>
+    </form>
+  </section>
+
+  <!-- DIRECTORY -->
+  <section id="tab-directory" hidden>
+    <h1>ഹുമൈദി ഡയറക്ടറി</h1>
+    <p class="sub">അംഗീകാരം ലഭിച്ച എല്ലാ ഹുമൈദികളുടെയും <b>പേര്, ഫോൺ നമ്പർ, അഡ്രസ്സ്, ബ്ലഡ് ഗ്രൂപ്പ്</b> എന്നിവ മാത്രം ഇവിടെ കാണാം (വിദ്യാഭ്യാസം/ജോലി/വൈവാഹിക വിവരങ്ങൾ ഇവിടെ കാണിക്കില്ല). ഇത് കാണാൻ നിങ്ങളുടെ രജിസ്റ്റർ ചെയ്ത് അംഗീകാരം ലഭിച്ച ഫോൺ നമ്പർ നൽകണം.</p>
+
+    <div id="dirGate" class="card">
+      <label style="margin-top:0">നിങ്ങളുടെ രജിസ്റ്റർ ചെയ്ത ഫോൺ നമ്പർ</label>
+      <input id="dir_myphone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 അക്ക മൊബൈൽ നമ്പർ">
+      <button class="btn" id="dir_verifyBtn">ഡയറക്ടറി കാണുക</button>
+      <div class="err" id="dir_gateErr" hidden></div>
+    </div>
+
+    <div id="dirBrowse" hidden>
+      <div class="card">
+        <div class="filters">
+          <div>
+            <label style="margin-top:0">ജില്ല</label>
+            <select id="dir_district"><option value="">എല്ലാം (സംസ്ഥാനം മുഴുവൻ)</option></select>
+          </div>
+          <div>
+            <label style="margin-top:0">ബാച്ച്</label>
+            <input id="dir_batch" type="number" placeholder="ഉദാ: 2015">
+          </div>
+          <div class="full">
+            <label style="margin-top:0">പേര് തിരയുക</label>
+            <input id="dir_search" placeholder="തിരയുക...">
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn sm" id="dir_printBtn">🖨️ PDF ഡൗൺലോഡ് / പ്രിന്റ്</button>
+          <button class="btn sm ghost" id="dir_exitBtn">മറ്റൊരു നമ്പർ / പുറത്ത് കടക്കുക</button>
+        </div>
+      </div>
+      <div class="statline" id="dir_stat"></div>
+      <div class="card" style="overflow:auto">
+        <table id="dir_table">
+          <thead><tr><th>പേര്</th><th>ഫോൺ</th><th>അഡ്രസ്സ്</th><th>ബ്ലഡ് ഗ്രൂപ്പ്</th></tr></thead>
+          <tbody id="dir_tbody"><tr><td colspan="4" class="loading">ലോഡ് ചെയ്യുന്നു...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ANNOUNCEMENTS -->
+  <section id="tab-announce" hidden>
+    <h1>അറിയിപ്പുകൾ</h1>
+    <p class="sub">നിങ്ങളുടെ ജില്ലയും ബാച്ചും തിരഞ്ഞെടുത്താൽ, അതിനു മാത്രമായുള്ള അറിയിപ്പുകളും കൂടി കാണാം.</p>
+    <div class="filters">
+      <div>
+        <label style="margin-top:0">ജില്ല</label>
+        <select id="an_district"><option value="">എല്ലാം</option></select>
+      </div>
+      <div>
+        <label style="margin-top:0">ബാച്ച്</label>
+        <input id="an_batch" type="number" placeholder="ഉദാ: 2015">
+      </div>
+    </div>
+    <div id="annList"><div class="loading">ലോഡ് ചെയ്യുന്നു...</div></div>
+  </section>
+
+</div>
+
+<div id="printArea" class="printOnly"></div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="data.js"></script>
+<script src="config.js"></script>
+<script type="module" src="firebase-init.js"></script>
+<script src="app.js?v=2"></script>
+<script src="pwa.js"></script>
+</body>
+</html>

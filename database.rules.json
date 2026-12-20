@@ -1,0 +1,60 @@
+{
+  "rules": {
+    "admins": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).child('role').val() === 'main'",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).child('role').val() === 'main')",
+        ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() === 'main'",
+        ".validate": "newData.hasChildren(['role','name','email']) && (newData.child('role').val() === 'main' || newData.child('role').val() === 'district')",
+        "district": { ".validate": "root.child('admins').child(auth.uid).child('role').val() === 'main'" }
+      }
+    },
+
+    "alumni": {
+      "$district": {
+        ".read": "auth != null && (root.child('admins').child(auth.uid).child('role').val() === 'main' || root.child('admins').child(auth.uid).child('district').val() === $district)",
+
+        "$id": {
+          ".write": "(!data.exists() && newData.exists() && newData.child('approval').val() === 'pending') || (auth != null && (root.child('admins').child(auth.uid).child('role').val() === 'main' || root.child('admins').child(auth.uid).child('district').val() === $district))",
+
+          ".validate": "newData.hasChildren(['name','phone','district','batch','studyType','approval']) && newData.child('district').val() === $district",
+
+          "name":     { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length < 120" },
+          "phone":    { ".validate": "newData.isString() && newData.val().matches(/^[6-9][0-9]{9}$/)" },
+          "district": { ".validate": "newData.val() === $district" },
+          "batch":    { ".validate": "newData.isNumber() && newData.val() >= 1980 && newData.val() <= 2100" },
+          "studyType":{ ".validate": "newData.val() === 'dawa' || newData.val() === 'humaidi_only'" },
+          "approval": { ".validate": "newData.val() === 'pending' || newData.val() === 'approved'" },
+          "bloodGroup": { ".validate": "newData.val() === '' || newData.val() === 'A+' || newData.val() === 'A-' || newData.val() === 'B+' || newData.val() === 'B-' || newData.val() === 'AB+' || newData.val() === 'AB-' || newData.val() === 'O+' || newData.val() === 'O-' " },
+          "createdAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": "newData.isString() || !newData.exists()" }
+        }
+      }
+    },
+
+    "directory": {
+      ".read": true,
+      "$district": {
+        "$id": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).child('role').val() === 'main' || root.child('admins').child(auth.uid).child('district').val() === $district)",
+          ".validate": "!newData.exists() || newData.hasChildren(['name','phone'])",
+          "name":  { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length < 120" },
+          "phone": { ".validate": "newData.isString() && newData.val().matches(/^[6-9][0-9]{9}$/)" },
+          "bloodGroup": { ".validate": "newData.val() === '' || newData.val() === 'A+' || newData.val() === 'A-' || newData.val() === 'B+' || newData.val() === 'B-' || newData.val() === 'AB+' || newData.val() === 'AB-' || newData.val() === 'O+' || newData.val() === 'O-' " }
+        }
+      }
+    },
+
+    "announcements": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && root.child('admins').child(auth.uid).exists() && ( root.child('admins').child(auth.uid).child('role').val() === 'main' || ( root.child('admins').child(auth.uid).child('role').val() === 'district' && newData.exists() && (newData.child('scopeType').val() === 'district' || newData.child('scopeType').val() === 'district_batch') && newData.child('scopeDistrict').val() === root.child('admins').child(auth.uid).child('district').val() ) )",
+
+        ".validate": "newData.hasChildren(['title','body','scopeType','createdAt','createdBy']) && newData.child('createdBy').val() === auth.uid && (newData.child('scopeType').val() === 'all' || newData.child('scopeType').val() === 'district' || newData.child('scopeType').val() === 'batch' || newData.child('scopeType').val() === 'district_batch')",
+
+        "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length < 200" },
+        "body":  { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length < 4000" }
+      }
+    }
+  }
+}

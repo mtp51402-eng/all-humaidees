@@ -1,25 +1,32 @@
-// All Humaidees — public site logic (registration + announcements)
+// All Humaidees — public site logic (gate, login, registration, directory, announcements)
 (function () {
   const $ = id => document.getElementById(id);
   const D = window.AH_DATA;
 
   // ---------- Tabs ----------
-  const tabs = ["home", "register", "directory", "announce"];
+  const tabs = ["gate", "login", "home", "register", "directory", "announce"];
   function showTab(name) {
-    tabs.forEach(t => $("tab-" + t).hidden = (t !== name));
+    tabs.forEach(t => { const el = $("tab-" + t); if (el) el.hidden = (t !== name); });
     document.querySelectorAll(".navbtn[data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
     if (name === "announce") loadAnnouncements();
     if (name === "directory") initDirectoryTab();
     window.scrollTo({ top: 0 });
   }
   document.querySelectorAll(".navbtn[data-tab]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
-  document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.goto)));
+  document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", (e) => { e.preventDefault(); showTab(b.dataset.goto); }));
 
   function toast(msg) {
     const t = $("toast");
     t.textContent = msg; t.hidden = false;
     clearTimeout(t._tm);
     t._tm = setTimeout(() => { t.hidden = true; }, 3200);
+  }
+
+  function waitForFirebase() {
+    return new Promise(resolve => {
+      if (window.ahFirebase) return resolve();
+      window.addEventListener("ah-firebase-ready", () => resolve(), { once: true });
+    });
   }
 
   // ---------- Populate static dropdowns ----------
@@ -47,6 +54,94 @@
   buildRadios($("f_marital"), D.MARITAL_STATUS.map(m => ({ id: m, label: m })), "marital", D.MARITAL_STATUS[0]);
   rebindStudyTypeRadios();
 
+  // ================= MEMBER SESSION (ഫോൺ + ലെറ്റർ — ലളിതമായ, ബ്രൗസറിൽ സൂക്ഷിക്കുന്ന സെഷൻ) =================
+  // ശ്രദ്ധിക്കുക: ഇത് Firebase Auth അല്ല, ഒരു ലളിതമായ ക്ലയന്റ്-സൈഡ് പരിശോധന മാത്രമാണ് —
+  // കമ്മിറ്റി/അഡ്മിൻ ലോഗിൻ മാത്രമാണ് Firebase Auth വഴി യഥാർത്ഥത്തിൽ സുരക്ഷിതമായത്.
+  const MKEY = "ah_member_session";
+  let memberSession = null;
+  function loadMemberSession() {
+    try { memberSession = JSON.parse(localStorage.getItem(MKEY) || "null"); } catch (e) { memberSession = null; }
+  }
+  function saveMemberSession(s) { memberSession = s; localStorage.setItem(MKEY, JSON.stringify(s)); }
+  function clearMemberSession() { memberSession = null; localStorage.removeItem(MKEY); }
+
+  function enterMemberArea() {
+    $("topnav").hidden = false;
+    $("homeWelcome").textContent = "സ്വാഗതം, " + (memberSession.name || "");
+    showTab("home");
+  }
+
+  $("logoutBtn").addEventListener("click", async () => {
+    clearMemberSession();
+    try { if (window.ahFirebase) await window.ahFirebase.signOut(window.ahFirebase.auth); } catch (e) { /* ignore */ }
+    $("topnav").hidden = true;
+    showTab("gate");
+  });
+
+  // ---------- Unified login: ഫോൺ നമ്പർ + പാസ്‌വേഡ് ----------
+  // ആരാണ് ലോഗിൻ ചെയ്യുന്നതെന്ന് (അഡ്മിൻ / മെയിൻ കമ്മിറ്റി / ജില്ലാ കമ്മിറ്റി / സാധാരണ അംഗം) പുറത്തുനിന്ന്
+  // ആർക്കും തിരിച്ചറിയാൻ പറ്റാത്ത വിധം ഒരേ ഫോമാണ് എല്ലാവർക്കും. ആദ്യം കമ്മിറ്റി/അഡ്മിൻ ലോഗിൻ ശ്രമിക്കും;
+  // പരാജയപ്പെട്ടാൽ സാധാരണ അംഗത്തിന്റെ ഫോൺ+ലെറ്റർ ആണോ എന്ന് നോക്കും.
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("loginErr").hidden = true;
+    const phone = $("lg_phone").value.trim();
+    const pass = $("lg_pass").value;
+    if (!/^[6-9]\d{9}$/.test(phone) || !pass) {
+      $("loginErr").textContent = "ശരിയായ ഫോൺ നമ്പറും പാസ്‌വേഡും നൽകുക.";
+      $("loginErr").hidden = false;
+      return;
+    }
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn.disabled = true; btn.textContent = "പരിശോധിക്കുന്നു...";
+    try {
+      await waitForFirebase();
+      const fb = window.ahFirebase;
+
+      // 1) കമ്മിറ്റി / അഡ്മിൻ ലോഗിൻ ശ്രമം
+      try {
+        const cred = await fb.signInWithPhone(phone, pass);
+        const uid = cred.user.uid;
+        const role = await resolveAdminRole(uid);
+        if (role) {
+          location.href = "admin.html";
+          return;
+        }
+        await fb.signOut(fb.auth);
+      } catch (err) {
+        // തെറ്റായ പാസ്‌വേഡ് / ഇല്ലാത്ത അക്കൗണ്ട് — സാധാരണ അംഗമായി ശ്രമിക്കാം
+      }
+
+      // 2) സാധാരണ അംഗം: ഫോൺ + ലെറ്റർ
+      const snap = await fb.get(fb.ref(fb.db, "memberAuth/" + phone));
+      const rec = snap.val();
+      if (rec && rec.letter === pass) {
+        saveMemberSession({ phone, id: rec.id, district: rec.district, name: rec.name || "" });
+        enterMemberArea();
+        return;
+      }
+
+      $("loginErr").textContent = "ഫോൺ നമ്പറോ പാസ്‌വേഡോ ശരിയല്ല.";
+      $("loginErr").hidden = false;
+    } catch (err) {
+      $("loginErr").textContent = "പിശക്: " + (err && err.message ? err.message : err);
+      $("loginErr").hidden = false;
+    } finally {
+      btn.disabled = false; btn.textContent = "ലോഗിൻ";
+    }
+  });
+
+  async function resolveAdminRole(uid) {
+    const fb = window.ahFirebase;
+    for (const node of ["owner", "main", "district"]) {
+      try {
+        const snap = await fb.get(fb.ref(fb.db, "admins/" + node + "/" + uid));
+        if (snap.exists()) return node;
+      } catch (e) { /* ignore and try next */ }
+    }
+    return null;
+  }
+
   // ---------- Registration submit ----------
   $("f_phone").addEventListener("input", () => { $("f_phone").value = $("f_phone").value.replace(/\D/g, "").slice(0, 10); });
 
@@ -54,18 +149,23 @@
     e.preventDefault();
     $("regErr").hidden = true;
     $("err_phone").hidden = true;
+    $("err_letter").hidden = true;
 
     const phone = $("f_phone").value.trim();
     if (!/^[6-9]\d{9}$/.test(phone)) { $("err_phone").hidden = false; $("f_phone").focus(); return; }
 
+    const loginLetter = $("f_loginLetter").value.trim();
+    if (!loginLetter) { $("err_letter").hidden = false; $("f_loginLetter").focus(); return; }
+
     const studytype = (document.querySelector('input[name="studytype"]:checked') || {}).value || "dawa";
     const marital = (document.querySelector('input[name="marital"]:checked') || {}).value || D.MARITAL_STATUS[0];
     const prevInstitution = $("f_prevInstitution").value.trim();
+    const prevUstad = $("f_prevUstad").value.trim();
 
-    if (studytype === "humaidi_only" && !prevInstitution) {
-      $("regErr").textContent = "ഹുമൈദി കോഴ്സിന് മാത്രം വന്നവർ, മുമ്പ് പഠിച്ച സ്ഥാപനത്തിന്റെ പേര് നൽകണം.";
+    if (studytype === "humaidi_only" && (!prevInstitution || !prevUstad)) {
+      $("regErr").textContent = "ഹുമൈദി കോഴ്സിന് മാത്രം വന്നവർ, മുമ്പ് പഠിച്ച സ്ഥാപനത്തിന്റെ പേരും ഉസ്താദിന്റെ പേരും നൽകണം.";
       $("regErr").hidden = false;
-      $("f_prevInstitution").focus();
+      (prevInstitution ? $("f_prevUstad") : $("f_prevInstitution")).focus();
       return;
     }
 
@@ -83,6 +183,7 @@
       batch: Number(batch),
       studyType: studytype,
       prevInstitution: studytype === "humaidi_only" ? prevInstitution : "",
+      prevUstad: studytype === "humaidi_only" ? prevUstad : "",
       marital,
       job: $("f_job").value.trim(),
       jobPlace: $("f_jobplace").value.trim(),
@@ -90,6 +191,7 @@
       secularEdu: $("f_secularEdu").value.trim(),
       bloodGroup: $("f_blood").value,
       address: $("f_address").value.trim(),
+      loginLetter,
       approval: D.APPROVAL.PENDING,
       createdAt: Date.now()
     };
@@ -107,8 +209,8 @@
       buildRadios($("f_marital"), D.MARITAL_STATUS.map(m => ({ id: m, label: m })), "marital", D.MARITAL_STATUS[0]);
       rebindStudyTypeRadios();
       $("prevInstWrap").hidden = true;
-      toast("✅ രജിസ്ട്രേഷൻ വിജയകരമായി സമർപ്പിച്ചു! കമ്മിറ്റി പരിശോധിച്ച ശേഷം ലിസ്റ്റിൽ ഉൾപ്പെടുത്തും.");
-      showTab("home");
+      toast("✅ രജിസ്ട്രേഷൻ വിജയകരമായി സമർപ്പിച്ചു! കമ്മിറ്റി അംഗീകരിച്ച ശേഷം നിങ്ങളുടെ ഫോൺ നമ്പറും ഈ അക്ഷരവും നൽകി ലോഗിൻ ചെയ്യാം.");
+      showTab("gate");
     } catch (err) {
       console.error(err);
       $("regErr").textContent = "പിശക് സംഭവിച്ചു: " + (err && err.message ? err.message : err);
@@ -128,17 +230,12 @@
   }
   rebindStudyTypeRadios();
 
-  function waitForFirebase() {
-    return new Promise(resolve => {
-      if (window.ahFirebase) return resolve();
-      window.addEventListener("ah-firebase-ready", () => resolve(), { once: true });
-    });
-  }
-
   // ---------- Announcements board ----------
   let allAnnouncements = [];
   async function loadAnnouncements() {
     $("annList").innerHTML = '<div class="loading">ലോഡ് ചെയ്യുന്നു...</div>';
+    // ലോഗിൻ ചെയ്ത അംഗത്തിന്റെ സ്വന്തം ജില്ല/ബാച്ച് സ്വയമേ ഫിൽറ്ററിൽ നിറയ്ക്കുക (മാറ്റാവുന്നതാണ്)
+    if (memberSession && !$("an_district").dataset.userTouched) $("an_district").value = memberSession.district || "";
     try {
       await waitForFirebase();
       const fb = window.ahFirebase;
@@ -184,7 +281,7 @@
     return "";
   }
   function esc(s) { return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-  $("an_district").addEventListener("change", renderAnnouncements);
+  $("an_district").addEventListener("change", () => { $("an_district").dataset.userTouched = "1"; renderAnnouncements(); });
   $("an_batch").addEventListener("input", renderAnnouncements);
 
   // ---------- Directory (name / phone / address / blood group only) ----------
@@ -196,15 +293,11 @@
     if (dirInited) return;
     dirInited = true;
     fillSelect($("dir_district"), D.DISTRICTS);
-    $("dir_myphone").addEventListener("input", () => { $("dir_myphone").value = $("dir_myphone").value.replace(/\D/g, "").slice(0, 10); });
-    $("dir_verifyBtn").addEventListener("click", () => verifyAndEnterDirectory(false));
-    $("dir_exitBtn").addEventListener("click", exitDirectory);
+    if (memberSession) $("dir_district").value = memberSession.district || "";
     ["dir_district", "dir_batch"].forEach(id => $(id).addEventListener("change", renderDirectory));
     $("dir_search").addEventListener("input", renderDirectory);
     $("dir_printBtn").addEventListener("click", printDirectory);
-
-    const savedPhone = localStorage.getItem("ah_dir_phone");
-    if (savedPhone) { $("dir_myphone").value = savedPhone; verifyAndEnterDirectory(true); }
+    loadDirectoryData().then(renderDirectory);
   }
 
   async function loadDirectoryData() {
@@ -223,46 +316,6 @@
       Object.keys(bucket).forEach(id => out.push({ id, district: dist, ...bucket[id] }));
     });
     return out;
-  }
-
-  async function verifyAndEnterDirectory(silent) {
-    const phone = $("dir_myphone").value.trim();
-    $("dir_gateErr").hidden = true;
-    if (!/^[6-9]\d{9}$/.test(phone)) {
-      if (!silent) { $("dir_gateErr").textContent = "ശരിയായ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക."; $("dir_gateErr").hidden = false; }
-      return;
-    }
-    const btn = $("dir_verifyBtn");
-    if (!silent) { btn.disabled = true; btn.textContent = "പരിശോധിക്കുന്നു..."; }
-    try {
-      await loadDirectoryData();
-      const match = flatDirectory().find(a => a.phone === phone);
-      if (!match) {
-        if (!silent) {
-          $("dir_gateErr").textContent = "ഈ നമ്പർ അംഗീകാരം ലഭിച്ച ലിസ്റ്റിൽ കണ്ടെത്താനായില്ല. രജിസ്റ്റർ ചെയ്തിട്ടില്ലെങ്കിൽ ആദ്യം രജിസ്റ്റർ ചെയ്യുക; രജിസ്റ്റർ ചെയ്തിട്ടുണ്ടെങ്കിൽ നിങ്ങളുടെ ജില്ലാ/മെയിൻ കമ്മിറ്റി ഇതുവരെ അംഗീകരിച്ചിട്ടുണ്ടാവില്ല.";
-          $("dir_gateErr").hidden = false;
-        } else {
-          localStorage.removeItem("ah_dir_phone");
-        }
-        return;
-      }
-      localStorage.setItem("ah_dir_phone", phone);
-      $("dirGate").hidden = true;
-      $("dirBrowse").hidden = false;
-      renderDirectory();
-    } catch (err) {
-      $("dir_gateErr").textContent = "പിശക്: " + (err.message || err);
-      $("dir_gateErr").hidden = false;
-    } finally {
-      btn.disabled = false; btn.textContent = "ഡയറക്ടറി കാണുക";
-    }
-  }
-
-  function exitDirectory() {
-    localStorage.removeItem("ah_dir_phone");
-    $("dirGate").hidden = false;
-    $("dirBrowse").hidden = true;
-    $("dir_myphone").value = "";
   }
 
   function renderDirectory() {
@@ -295,6 +348,14 @@
       </table>`;
     document.querySelectorAll("#printArea td,#printArea th").forEach(el => { el.style.border = "1px solid #999"; el.style.padding = "5px 7px"; el.style.textAlign = "left"; });
     window.print();
+  }
+
+  // ---------- Boot ----------
+  loadMemberSession();
+  if (memberSession) {
+    enterMemberArea();
+  } else {
+    showTab("gate");
   }
 
 })();

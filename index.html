@@ -14,26 +14,52 @@
 
 <div class="bar">
   <div class="brand"><span class="tri"><i></i><i></i><i></i></span> All Humaidees</div>
-  <div class="topnav">
+  <div class="topnav" id="topnav" hidden>
     <button class="navbtn active" data-tab="home">ഹോം</button>
-    <button class="navbtn" data-tab="register">രജിസ്ട്രേഷൻ</button>
     <button class="navbtn" data-tab="directory">ഹുമൈദി ഡയറക്ടറി</button>
     <button class="navbtn" data-tab="announce">അറിയിപ്പുകൾ</button>
-    <a class="navbtn" href="admin.html" style="text-decoration:none;display:inline-block">അഡ്മിൻ</a>
+    <button class="navbtn" id="logoutBtn">ലോഗ് ഔട്ട്</button>
   </div>
 </div>
 
 <div class="wrap">
 
-  <!-- HOME -->
-  <section id="tab-home">
+  <!-- GATE: ലോഗിൻ ചെയ്യുന്നതിന് മുമ്പ് ഇത് മാത്രം കാണാം -->
+  <section id="tab-gate">
     <h1>All Humaidees</h1>
-    <p class="sub">ഹുമൈദി കോഴ്സ് പൂർത്തിയാക്കിയ എല്ലാവരെയും ഒരു കുടക്കീഴിൽ ബന്ധിപ്പിക്കുന്ന പൂർവ്വ വിദ്യാർത്ഥി കൂട്ടായ്മ. നിങ്ങളുടെ വിവരങ്ങൾ രജിസ്റ്റർ ചെയ്യുക, ജില്ലാ/പൊതു അറിയിപ്പുകൾ കാണുക.</p>
+    <p class="sub">ഹുമൈദി കോഴ്സ് പൂർത്തിയാക്കിയ എല്ലാവരെയും ഒരു കുടക്കീഴിൽ ബന്ധിപ്പിക്കുന്ന പൂർവ്വ വിദ്യാർത്ഥി കൂട്ടായ്മ. തുടരാൻ രജിസ്റ്റർ ചെയ്യുക അല്ലെങ്കിൽ ലോഗിൻ ചെയ്യുക.</p>
     <div class="hcards">
       <button class="hcard" data-goto="register">
         <span class="ic reg">📝</span>
-        <span><b>പുതിയ രജിസ്ട്രേഷൻ</b><small>നിങ്ങളുടെ വിവരങ്ങൾ ചേർക്കുക</small></span>
+        <span><b>രജിസ്ട്രേഷൻ</b></span>
       </button>
+      <button class="hcard" data-goto="login">
+        <span class="ic adm">🔑</span>
+        <span><b>ലോഗിൻ</b></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- LOGIN -->
+  <section id="tab-login" hidden>
+    <h1>ലോഗിൻ</h1>
+    <p class="sub">നിങ്ങളുടെ രജിസ്റ്റർ ചെയ്ത ഫോൺ നമ്പറും പാസ്‌വേഡും നൽകുക.</p>
+    <form id="loginForm" class="card">
+      <label style="margin-top:0">ഫോൺ നമ്പർ</label>
+      <input id="lg_phone" type="tel" inputmode="numeric" maxlength="10" required placeholder="10 അക്ക മൊബൈൽ നമ്പർ">
+      <label>പാസ്‌വേഡ്</label>
+      <input id="lg_pass" type="password" required autocomplete="current-password">
+      <button class="btn" type="submit">ലോഗിൻ</button>
+      <div class="err" id="loginErr" hidden></div>
+      <p class="help" style="margin-top:10px">അക്കൗണ്ട് ഇല്ലേ? <a href="#" data-goto="register">ഇവിടെ രജിസ്റ്റർ ചെയ്യുക</a>.</p>
+    </form>
+  </section>
+
+  <!-- MEMBER HOME (ലോഗിൻ ചെയ്ത ശേഷം) -->
+  <section id="tab-home" hidden>
+    <h1 id="homeWelcome">സ്വാഗതം</h1>
+    <p class="sub">നിങ്ങളുടെ വിവരങ്ങൾ അംഗീകരിച്ചു കഴിഞ്ഞു. ഡയറക്ടറിയും അറിയിപ്പുകളും ഇവിടെ നിന്ന് കാണാം.</p>
+    <div class="hcards">
       <button class="hcard" data-goto="directory">
         <span class="ic adm">📒</span>
         <span><b>ഹുമൈദി ഡയറക്ടറി</b><small>എല്ലാ ഹുമൈദികളുടെയും പേര്/നമ്പർ/അഡ്രസ്സ്/ബ്ലഡ് ഗ്രൂപ്പ്</small></span>
@@ -48,7 +74,7 @@
   <!-- REGISTER -->
   <section id="tab-register" hidden>
     <h1>രജിസ്ട്രേഷൻ ഫോം</h1>
-    <p class="sub">എല്ലാ വിവരങ്ങളും കൃത്യമായി പൂരിപ്പിക്കുക. സമർപ്പിച്ചതിന് ശേഷം നിങ്ങളുടെ ജില്ലാ/മെയിൻ കമ്മിറ്റി പരിശോധിച്ച് അംഗീകരിച്ചതിന് ശേഷമായിരിക്കും ലിസ്റ്റിൽ ഉൾപ്പെടുക.</p>
+    <p class="sub">എല്ലാ വിവരങ്ങളും കൃത്യമായി പൂരിപ്പിക്കുക. സമർപ്പിച്ചതിന് ശേഷം നിങ്ങളുടെ ജില്ലാ/മെയിൻ കമ്മിറ്റി പരിശോധിച്ച് അംഗീകരിച്ചതിന് ശേഷമായിരിക്കും ലോഗിൻ ചെയ്യാൻ സാധിക്കുക.</p>
     <form id="regForm" class="card">
 
       <label>പൂർണ്ണമായ പേര് <span style="color:#c0392b">*</span></label>
@@ -70,6 +96,8 @@
       <div id="prevInstWrap" hidden>
         <label>ഹുമൈദി കോഴ്സിന് മുമ്പ് എവിടെയാണ് പഠിച്ചത്? <span style="color:#c0392b">*</span></label>
         <input id="f_prevInstitution" placeholder="സ്ഥാപനത്തിന്റെ പേര്">
+        <label>ഏത് ഉസ്താദിന്റെ കീഴിലാണ് പഠിച്ചത്? <span style="color:#c0392b">*</span></label>
+        <input id="f_prevUstad" placeholder="ഉസ്താദിന്റെ പേര്">
       </div>
 
       <label>വൈവാഹിക നില</label>
@@ -103,6 +131,12 @@
       <label>വിലാസം</label>
       <textarea id="f_address" placeholder="വീട്ടുപേര്, സ്ഥലം, പോസ്റ്റ്"></textarea>
 
+      <hr style="margin:22px 0;border:none;border-top:1px solid #e2e2e2">
+      <label>നിങ്ങളുടെ ലോഗിൻ പാസ്‌വേഡ് ഉണ്ടാക്കുക <span style="color:#c0392b">*</span></label>
+      <p class="help" style="margin-top:-6px">എളുപ്പം ഓർത്തുവെക്കാൻ പറ്റുന്ന ഒരു അക്ഷരമോ വാക്കോ ഇവിടെ നൽകുക. <b>നിങ്ങളുടെ ഫോൺ നമ്പറും ഈ അക്ഷരവും ചേർന്നതായിരിക്കും നിങ്ങളുടെ ലോഗിൻ പാസ്‌വേഡ്.</b> അംഗീകാരം കിട്ടിയ ശേഷം ഫോൺ നമ്പറും ഈ അക്ഷരവും നൽകി ലോഗിൻ ചെയ്യാം.</p>
+      <input id="f_loginLetter" required maxlength="10" placeholder="ഉദാ: A">
+      <div class="err" id="err_letter" hidden>ദയവായി ഒരു അക്ഷരമോ വാക്കോ നൽകുക</div>
+
       <button type="submit" class="btn">സമർപ്പിക്കുക</button>
       <div class="err" id="regErr" hidden></div>
     </form>
@@ -111,16 +145,9 @@
   <!-- DIRECTORY -->
   <section id="tab-directory" hidden>
     <h1>ഹുമൈദി ഡയറക്ടറി</h1>
-    <p class="sub">അംഗീകാരം ലഭിച്ച എല്ലാ ഹുമൈദികളുടെയും <b>പേര്, ഫോൺ നമ്പർ, അഡ്രസ്സ്, ബ്ലഡ് ഗ്രൂപ്പ്</b> എന്നിവ മാത്രം ഇവിടെ കാണാം (വിദ്യാഭ്യാസം/ജോലി/വൈവാഹിക വിവരങ്ങൾ ഇവിടെ കാണിക്കില്ല). ഇത് കാണാൻ നിങ്ങളുടെ രജിസ്റ്റർ ചെയ്ത് അംഗീകാരം ലഭിച്ച ഫോൺ നമ്പർ നൽകണം.</p>
+    <p class="sub">അംഗീകാരം ലഭിച്ച എല്ലാ ഹുമൈദികളുടെയും <b>പേര്, ഫോൺ നമ്പർ, അഡ്രസ്സ്, ബ്ലഡ് ഗ്രൂപ്പ്</b> എന്നിവ മാത്രം ഇവിടെ കാണാം (വിദ്യാഭ്യാസം/ജോലി/വൈവാഹിക വിവരങ്ങൾ ഇവിടെ കാണിക്കില്ല).</p>
 
-    <div id="dirGate" class="card">
-      <label style="margin-top:0">നിങ്ങളുടെ രജിസ്റ്റർ ചെയ്ത ഫോൺ നമ്പർ</label>
-      <input id="dir_myphone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 അക്ക മൊബൈൽ നമ്പർ">
-      <button class="btn" id="dir_verifyBtn">ഡയറക്ടറി കാണുക</button>
-      <div class="err" id="dir_gateErr" hidden></div>
-    </div>
-
-    <div id="dirBrowse" hidden>
+    <div id="dirBrowse">
       <div class="card">
         <div class="filters">
           <div>
@@ -138,7 +165,6 @@
         </div>
         <div class="row">
           <button class="btn sm" id="dir_printBtn">🖨️ PDF ഡൗൺലോഡ് / പ്രിന്റ്</button>
-          <button class="btn sm ghost" id="dir_exitBtn">മറ്റൊരു നമ്പർ / പുറത്ത് കടക്കുക</button>
         </div>
       </div>
       <div class="statline" id="dir_stat"></div>
@@ -170,6 +196,8 @@
 
 </div>
 
+<footer class="siteFooter">by Kannur District Humaidees Committee 2027</footer>
+
 <div id="printArea" class="printOnly"></div>
 
 <div class="toast" id="toast" hidden></div>
@@ -177,7 +205,7 @@
 <script src="data.js"></script>
 <script src="config.js"></script>
 <script type="module" src="firebase-init.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 <script src="pwa.js"></script>
 </body>
 </html>

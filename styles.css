@@ -73,3 +73,4 @@ tr:hover{background:#f3faf7}
   .printOnly{display:block}
 }
 @media(max-width:480px){.grid2,.filters{grid-template-columns:1fr}}
+.siteFooter{text-align:center;color:var(--muted);font-size:.78rem;font-weight:600;padding:22px 16px 28px;letter-spacing:.01em}

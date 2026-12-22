@@ -14,11 +14,12 @@ window.AH_DATA = {
     { id: "humaidi_only", label: "ഹുമൈദി കോഴ്സ് പൂർത്തിയാക്കാൻ മാത്രം (അവസാന വർഷം) പുറമേ നിന്ന് വന്നത്" }
   ],
 
-  MARITAL_STATUS: ["അവിവാഹിതൻ / അവിവാഹിത", "വിവാഹിതൻ / വിവാഹിത"],
+  // കോളേജ് പൂർണ്ണമായും ആൺകുട്ടികൾക്ക് മാത്രമായതിനാൽ ഒറ്റ ലിംഗത്തിലുള്ള ലേബൽ മാത്രം മതി
+  MARITAL_STATUS: ["അവിവാഹിതൻ", "വിവാഹിതൻ"],
 
   // അംഗീകാര നില
   APPROVAL: { PENDING: "pending", APPROVED: "approved" },
 
-  // അഡ്മിൻ റോളുകൾ
-  ROLES: { MAIN: "main", DISTRICT: "district" }
+  // അഡ്മിൻ റോളുകൾ — owner (ഏറ്റവും മുകളിൽ, രഹസ്യം) > main (മെയിൻ കമ്മിറ്റി) > district (ജില്ലാ കമ്മിറ്റി)
+  ROLES: { OWNER: "owner", MAIN: "main", DISTRICT: "district" }
 };

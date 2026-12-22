@@ -1,11 +1,12 @@
-// All Humaidees — admin panel logic
+// All Humaidees — admin panel logic (owner / main committee / district committee)
 (function () {
   const $ = id => document.getElementById(id);
   const D = window.AH_DATA;
   let fb = null;
   let myRole = null, myDistrict = null, myName = "", myUid = null;
   let alumniCache = {}; // { district: { id: record } }
-  let adminsCache = {};
+  let districtAdminsCache = {};
+  let mainAdminsCache = {};
 
   function toast(msg) {
     const t = $("toast");
@@ -20,6 +21,7 @@
       window.addEventListener("ah-firebase-ready", () => resolve(), { once: true });
     });
   }
+  const isFull = () => myRole === D.ROLES.OWNER || myRole === D.ROLES.MAIN;
 
   // Mirrors only the non-sensitive fields (name, phone, address, bloodGroup, batch)
   // into /directory so ordinary approved members can browse each other — without
@@ -32,6 +34,15 @@
   }
   async function removeDirectoryEntry(district, id) {
     await fb.remove(fb.ref(fb.db, "directory/" + district + "/" + id));
+  }
+  // /memberAuth/{phone} — ലോഗിൻ പരിശോധനയ്ക്ക് മാത്രം ഉപയോഗിക്കുന്ന, ഫോൺ നമ്പർ key ആയുള്ള
+  // ചെറിയ ഇൻഡെക്സ്. അംഗീകരിച്ച അംഗങ്ങൾക്ക് മാത്രമേ ഇതുണ്ടാവൂ.
+  async function syncMemberAuth(district, id, rec) {
+    await fb.set(fb.ref(fb.db, "memberAuth/" + rec.phone), { letter: rec.loginLetter || "", district, id, name: rec.name || "" });
+  }
+  async function removeMemberAuth(phone) {
+    if (!phone) return;
+    await fb.remove(fb.ref(fb.db, "memberAuth/" + phone));
   }
 
   function fillSelect(sel, items, placeholder) {
@@ -52,47 +63,39 @@
       if (!user) { showLogin(); return; }
       myUid = user.uid;
       try {
-        const snap = await fb.get(fb.ref(fb.db, "admins/" + user.uid));
-        const data = snap.val();
-        if (!data) {
-          $("loginErr").textContent = "ഈ അക്കൗണ്ട് അഡ്മിൻ ആയി രജിസ്റ്റർ ചെയ്തിട്ടില്ല.";
-          $("loginErr").hidden = false;
+        const role = await resolveRole(user.uid);
+        if (!role) {
           await fb.signOut(fb.auth);
+          showLogin();
           return;
         }
-        myRole = data.role; myDistrict = data.district || null; myName = data.name || user.email;
+        myRole = role.role; myDistrict = role.district || null; myName = role.name || "";
         showDashboard();
       } catch (err) {
-        $("loginErr").textContent = "പിശക്: " + (err.message || err);
-        $("loginErr").hidden = false;
+        showLogin();
+        toast("പിശക്: " + (err.message || err));
       }
     });
   })();
 
-  $("loginForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    $("loginErr").hidden = true;
-    const btn = e.target.querySelector('button[type="submit"]');
-    btn.disabled = true;
-    try {
-      await fb.signInWithEmailAndPassword(fb.auth, $("l_email").value.trim(), $("l_pass").value);
-    } catch (err) {
-      $("loginErr").textContent = "ലോഗിൻ പരാജയപ്പെട്ടു: തെറ്റായ ഇമെയിൽ/പാസ്‌വേഡ്.";
-      $("loginErr").hidden = false;
-    } finally {
-      btn.disabled = false;
+  async function resolveRole(uid) {
+    for (const node of ["owner", "main", "district"]) {
+      const snap = await fb.get(fb.ref(fb.db, "admins/" + node + "/" + uid));
+      if (snap.exists()) return { role: node, ...snap.val() };
     }
-  });
+    return null;
+  }
 
   $("logoutBtn").addEventListener("click", async () => {
     await fb.signOut(fb.auth);
-    location.reload();
+    location.href = "index.html";
   });
 
   function showLogin() {
     $("loginView").hidden = false;
     $("dashView").hidden = true;
     $("logoutBtn").hidden = true;
+    $("myAccountBtn").hidden = true;
     $("roleBadge").hidden = true;
   }
 
@@ -100,12 +103,26 @@
     $("loginView").hidden = true;
     $("dashView").hidden = false;
     $("logoutBtn").hidden = false;
+    $("myAccountBtn").hidden = false;
     $("roleBadge").hidden = false;
 
-    if (myRole === D.ROLES.MAIN) {
+    if (myRole === D.ROLES.OWNER) {
+      $("roleBadge").textContent = "അഡ്മിൻ";
+      $("dashTitle").textContent = "അഡ്മിൻ ഡാഷ്ബോർഡ്";
+      $("adminsTabBtn").hidden = false;
+      $("mainsTabBtn").hidden = false;
+      $("distFilterWrap").hidden = false;
+      $("b_distFilterWrap").hidden = false;
+      fillSelect($("m_district"), D.DISTRICTS, "എല്ലാം");
+      fillSelect($("b_district"), D.DISTRICTS, "എല്ലാം");
+      buildAnnounceScopeRadios(true);
+      loadAdmins();
+      loadMains();
+    } else if (myRole === D.ROLES.MAIN) {
       $("roleBadge").textContent = "മെയിൻ കമ്മിറ്റി";
       $("dashTitle").textContent = "മെയിൻ കമ്മിറ്റി ഡാഷ്ബോർഡ്";
       $("adminsTabBtn").hidden = false;
+      $("mainsTabBtn").hidden = true;
       $("distFilterWrap").hidden = false;
       $("b_distFilterWrap").hidden = false;
       fillSelect($("m_district"), D.DISTRICTS, "എല്ലാം");
@@ -116,6 +133,7 @@
       $("roleBadge").textContent = "ജില്ലാ കമ്മിറ്റി · " + myDistrict;
       $("dashTitle").textContent = myDistrict + " ജില്ലാ കമ്മിറ്റി ഡാഷ്ബോർഡ്";
       $("adminsTabBtn").hidden = true;
+      $("mainsTabBtn").hidden = true;
       $("distFilterWrap").hidden = true;
       $("b_distFilterWrap").hidden = true;
       buildAnnounceScopeRadios(false);
@@ -125,8 +143,33 @@
     loadAlumni();
   }
 
+  // ---------------- MY ACCOUNT (self password change) ----------------
+  $("myAccountBtn").addEventListener("click", () => {
+    $("acc_newpass").value = "";
+    $("accErr").hidden = true;
+    $("accModalBg").hidden = false;
+  });
+  $("accModalClose").addEventListener("click", () => { $("accModalBg").hidden = true; });
+  $("accModalBg").addEventListener("click", (e) => { if (e.target.id === "accModalBg") $("accModalBg").hidden = true; });
+  $("accForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("accErr").hidden = true;
+    const pass = $("acc_newpass").value;
+    if (pass.length < 6) { $("accErr").textContent = "ചുരുങ്ങിയത് 6 അക്ഷരമെങ്കിലും വേണം."; $("accErr").hidden = false; return; }
+    try {
+      await fb.updatePassword(fb.auth.currentUser, pass);
+      $("accModalBg").hidden = true;
+      toast("✅ പാസ്‌വേഡ് മാറ്റി");
+    } catch (err) {
+      $("accErr").textContent = (err && err.code === "auth/requires-recent-login")
+        ? "സുരക്ഷാ കാരണത്താൽ, ലോഗ് ഔട്ട് ചെയ്ത് വീണ്ടും ലോഗിൻ ചെയ്ത ശേഷം ഒന്നുകൂടി ശ്രമിക്കുക."
+        : "പിശക്: " + (err.message || err);
+      $("accErr").hidden = false;
+    }
+  });
+
   // ---------------- TABS ----------------
-  const dtabs = ["members", "announce", "blood", "admins"];
+  const dtabs = ["members", "announce", "blood", "admins", "mains"];
   document.querySelectorAll(".dtab").forEach(b => b.addEventListener("click", () => {
     dtabs.forEach(t => $("dpane-" + t).hidden = (t !== b.dataset.dtab));
     document.querySelectorAll(".dtab").forEach(x => x.classList.toggle("active", x === b));
@@ -136,7 +179,7 @@
   async function loadAlumni() {
     $("m_tbody").innerHTML = '<tr><td colspan="7" class="loading">ലോഡ് ചെയ്യുന്നു...</td></tr>';
     try {
-      if (myRole === D.ROLES.MAIN) {
+      if (isFull()) {
         const snap = await fb.get(fb.ref(fb.db, "alumni"));
         alumniCache = snap.val() || {};
       } else {
@@ -198,7 +241,7 @@
   function openMemberModal(district, id) {
     const rec = (alumniCache[district] || {})[id];
     if (!rec) return;
-    const canEdit = myRole === D.ROLES.MAIN || myDistrict === district;
+    const canEdit = isFull() || myDistrict === district;
     $("memForm").innerHTML = `
       <div class="grid2">
         <div><label style="margin-top:0">പേര്</label><input id="mf_name" value="${esc(rec.name)}" ${canEdit ? "" : "disabled"}></div>
@@ -216,6 +259,8 @@
       <div id="mf_prevWrap" ${rec.studyType === "humaidi_only" ? "" : "hidden"}>
         <label>മുമ്പ് പഠിച്ച സ്ഥാപനം</label>
         <input id="mf_prevInstitution" value="${esc(rec.prevInstitution || "")}" ${canEdit ? "" : "disabled"}>
+        <label>ഏത് ഉസ്താദിന്റെ കീഴിൽ</label>
+        <input id="mf_prevUstad" value="${esc(rec.prevUstad || "")}" ${canEdit ? "" : "disabled"}>
       </div>
       <label>വൈവാഹിക നില</label>
       <select id="mf_marital" ${canEdit ? "" : "disabled"}>
@@ -236,6 +281,8 @@
       </select>
       <label>വിലാസം</label>
       <textarea id="mf_address" ${canEdit ? "" : "disabled"}>${esc(rec.address || "")}</textarea>
+      <label>ലോഗിൻ അക്ഷരം <small>(അംഗം ലോഗിൻ ചെയ്യാൻ ഫോണിനൊപ്പം നൽകുന്നത് — മറന്നുപോയാൽ ഇവിടെ നിന്ന് മാറ്റിക്കൊടുക്കാം)</small></label>
+      <input id="mf_loginLetter" value="${esc(rec.loginLetter || "")}" ${canEdit ? "" : "disabled"}>
       ${canEdit ? `
       <div class="row" style="margin-top:18px">
         ${rec.approval !== "approved" ? '<button type="button" class="btn sm" id="mf_approve">✅ അംഗീകരിക്കുക</button>' : ""}
@@ -251,25 +298,30 @@
     if (canEdit) {
       $("memForm").onsubmit = async (e) => {
         e.preventDefault();
+        const oldPhone = rec.phone;
         const updates = {
           name: $("mf_name").value.trim(),
           phone: $("mf_phone").value.trim(),
           batch: Number($("mf_batch").value),
           studyType: $("mf_studytype").value,
           prevInstitution: $("mf_studytype").value === "humaidi_only" ? $("mf_prevInstitution").value.trim() : "",
+          prevUstad: $("mf_studytype").value === "humaidi_only" ? $("mf_prevUstad").value.trim() : "",
           marital: $("mf_marital").value,
           job: $("mf_job").value.trim(),
           jobPlace: $("mf_jobplace").value.trim(),
           religiousEdu: $("mf_religiousEdu").value.trim(),
           secularEdu: $("mf_secularEdu").value.trim(),
           bloodGroup: $("mf_blood").value,
-          address: $("mf_address").value.trim()
+          address: $("mf_address").value.trim(),
+          loginLetter: $("mf_loginLetter").value.trim() || rec.loginLetter || ""
         };
         try {
           await fb.update(fb.ref(fb.db, "alumni/" + district + "/" + id), updates);
           alumniCache[district][id] = { ...alumniCache[district][id], ...updates };
           if (alumniCache[district][id].approval === "approved") {
             await syncDirectoryEntry(district, id, alumniCache[district][id]);
+            if (oldPhone && oldPhone !== updates.phone) await removeMemberAuth(oldPhone);
+            await syncMemberAuth(district, id, alumniCache[district][id]);
           }
           renderMembers();
           closeMemberModal();
@@ -285,8 +337,9 @@
           await fb.update(fb.ref(fb.db, "alumni/" + district + "/" + id), { approval: "approved" });
           alumniCache[district][id].approval = "approved";
           await syncDirectoryEntry(district, id, alumniCache[district][id]);
+          await syncMemberAuth(district, id, alumniCache[district][id]);
           renderMembers(); closeMemberModal();
-          toast("✅ അംഗീകരിച്ചു (ഡയറക്ടറിയിൽ ഉൾപ്പെടുത്തി)");
+          toast("✅ അംഗീകരിച്ചു (ഡയറക്ടറിയിലും ലോഗിനിലും ഉൾപ്പെടുത്തി)");
         } catch (err) { toast("പിശക്: " + (err.message || err)); }
       });
       $("mf_delete").addEventListener("click", async () => {
@@ -294,6 +347,7 @@
         try {
           await fb.remove(fb.ref(fb.db, "alumni/" + district + "/" + id));
           await removeDirectoryEntry(district, id);
+          await removeMemberAuth(rec.phone);
           delete alumniCache[district][id];
           renderMembers(); closeMemberModal();
           toast("🗑️ നീക്കം ചെയ്തു");
@@ -307,8 +361,8 @@
   $("memModalBg").addEventListener("click", (e) => { if (e.target.id === "memModalBg") closeMemberModal(); });
 
   // ---------------- ANNOUNCEMENTS ----------------
-  function buildAnnounceScopeRadios(isMain) {
-    const opts = isMain ? [
+  function buildAnnounceScopeRadios(full) {
+    const opts = full ? [
       { id: "all", label: "എല്ലാ ഹുമൈദികൾക്കും" },
       { id: "district", label: "ഒരു ജില്ലയിലെ എല്ലാവർക്കും" },
       { id: "batch", label: "ഒരു ബാച്ചിന് (എല്ലാ ജില്ലയിലും)" },
@@ -326,7 +380,7 @@
   }
   function updateAnnounceScopeUI() {
     const val = (document.querySelector('input[name="an_scope"]:checked') || {}).value;
-    $("an_districtWrap").hidden = !(val === "district" || val === "district_batch") || myRole !== D.ROLES.MAIN;
+    $("an_districtWrap").hidden = !(val === "district" || val === "district_batch") || !isFull();
     $("an_batchWrap").hidden = !(val === "batch" || val === "district_batch");
   }
 
@@ -338,10 +392,10 @@
     if (!title || !body) { $("annErr").textContent = "തലക്കെട്ടും വിവരണവും നൽകുക."; $("annErr").hidden = false; return; }
 
     const record = { title, body, scopeType, createdAt: Date.now(), createdBy: myUid, createdByName: myName };
-    if (scopeType === "district") record.scopeDistrict = myRole === D.ROLES.MAIN ? $("an_scopeDistrict").value : myDistrict;
+    if (scopeType === "district") record.scopeDistrict = isFull() ? $("an_scopeDistrict").value : myDistrict;
     if (scopeType === "batch") record.scopeBatch = Number($("an_scopeBatch").value);
     if (scopeType === "district_batch") {
-      record.scopeDistrict = myRole === D.ROLES.MAIN ? $("an_scopeDistrict").value : myDistrict;
+      record.scopeDistrict = isFull() ? $("an_scopeDistrict").value : myDistrict;
       record.scopeBatch = Number($("an_scopeBatch").value);
     }
     if ((scopeType === "district" || scopeType === "district_batch") && !record.scopeDistrict) {
@@ -370,7 +424,7 @@
       const snap = await fb.get(fb.ref(fb.db, "announcements"));
       const val = snap.val() || {};
       let list = Object.keys(val).map(k => ({ id: k, ...val[k] }));
-      if (myRole !== D.ROLES.MAIN) list = list.filter(a => a.createdBy === myUid || a.scopeDistrict === myDistrict);
+      if (!isFull()) list = list.filter(a => a.createdBy === myUid || a.scopeDistrict === myDistrict);
       list.sort((a, b) => b.createdAt - a.createdAt);
       if (!list.length) { $("sentAnnList").innerHTML = '<div class="loading">ഇതുവരെ അറിയിപ്പുകൾ ഇല്ല.</div>'; return; }
       $("sentAnnList").innerHTML = list.map(a => `
@@ -396,7 +450,7 @@
     const group = $("b_group").value;
     if (!group) { $("b_tbody").innerHTML = '<tr><td colspan="4" class="loading">ബ്ലഡ് ഗ്രൂപ്പ് തിരഞ്ഞെടുക്കുക</td></tr>'; return; }
     let list = flatAlumni().filter(a => a.bloodGroup === group && a.approval === "approved");
-    const distFilter = myRole === D.ROLES.MAIN ? $("b_district").value : myDistrict;
+    const distFilter = isFull() ? $("b_district").value : myDistrict;
     if (distFilter) list = list.filter(a => a.district === distFilter);
     $("b_stat").textContent = list.length + " പേർ കണ്ടെത്തി (" + group + ")";
     if (!list.length) { $("b_tbody").innerHTML = '<tr><td colspan="4" class="loading">ആരെയും കണ്ടെത്തിയില്ല</td></tr>'; return; }
@@ -405,17 +459,25 @@
   $("b_group").addEventListener("change", runBloodSearch);
   $("b_district").addEventListener("change", runBloodSearch);
 
-  // ---------------- DISTRICT ADMINS (main only) ----------------
+  // ---------------- DISTRICT ADMINS (owner + main) ----------------
   async function loadAdmins() {
-    $("adminsTbody").innerHTML = '<tr><td colspan="3" class="loading">ലോഡ് ചെയ്യുന്നു...</td></tr>';
+    $("adminsTbody").innerHTML = '<tr><td colspan="4" class="loading">ലോഡ് ചെയ്യുന്നു...</td></tr>';
     try {
-      const snap = await fb.get(fb.ref(fb.db, "admins"));
-      adminsCache = snap.val() || {};
-      const list = Object.keys(adminsCache).map(uid => ({ uid, ...adminsCache[uid] })).filter(a => a.role === "district");
-      if (!list.length) { $("adminsTbody").innerHTML = '<tr><td colspan="3" class="loading">ഇതുവരെ ജില്ലാ അഡ്മിൻമാർ ഇല്ല</td></tr>'; return; }
-      $("adminsTbody").innerHTML = list.map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.district)}</td><td>${esc(a.email)}</td></tr>`).join("");
+      const snap = await fb.get(fb.ref(fb.db, "admins/district"));
+      districtAdminsCache = snap.val() || {};
+      const list = Object.keys(districtAdminsCache).map(uid => ({ uid, ...districtAdminsCache[uid] }));
+      if (!list.length) { $("adminsTbody").innerHTML = '<tr><td colspan="4" class="loading">ഇതുവരെ ജില്ലാ അഡ്മിൻമാർ ഇല്ല</td></tr>'; return; }
+      $("adminsTbody").innerHTML = list.map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.district)}</td><td>${esc(a.phone)}</td><td><button class="btn sm danger rmDistAdmin" data-uid="${a.uid}" data-name="${esc(a.name)}">നീക്കം ചെയ്യുക</button></td></tr>`).join("");
+      document.querySelectorAll(".rmDistAdmin").forEach(btn => btn.addEventListener("click", async () => {
+        if (!confirm(btn.dataset.name + " എന്ന ജില്ലാ അഡ്മിനെ നീക്കം ചെയ്യണോ?")) return;
+        try {
+          await fb.remove(fb.ref(fb.db, "admins/district/" + btn.dataset.uid));
+          toast("🗑️ നീക്കം ചെയ്തു");
+          loadAdmins();
+        } catch (err) { toast("പിശക്: " + (err.message || err)); }
+      }));
     } catch (err) {
-      $("adminsTbody").innerHTML = '<tr><td colspan="3" class="loading">പിശക്: ' + esc(err.message || err) + '</td></tr>';
+      $("adminsTbody").innerHTML = '<tr><td colspan="4" class="loading">പിശക്: ' + esc(err.message || err) + '</td></tr>';
     }
   }
 
@@ -423,15 +485,15 @@
     e.preventDefault();
     $("addAdminErr").hidden = true;
     const name = $("na_name").value.trim(), district = $("na_district").value,
-      email = $("na_email").value.trim(), pass = $("na_pass").value;
-    if (!name || !district || !email || pass.length < 6) {
-      $("addAdminErr").textContent = "എല്ലാ കോളങ്ങളും ശരിയായി പൂരിപ്പിക്കുക (പാസ്‌വേഡ് ചുരുങ്ങിയത് 6 അക്ഷരം)."; $("addAdminErr").hidden = false; return;
+      phone = $("na_phone").value.trim(), pass = $("na_pass").value;
+    if (!name || !district || !/^[6-9]\d{9}$/.test(phone) || pass.length < 6) {
+      $("addAdminErr").textContent = "എല്ലാ കോളങ്ങളും ശരിയായി പൂരിപ്പിക്കുക (10 അക്ക ഫോൺ നമ്പർ, പാസ്‌വേഡ് ചുരുങ്ങിയത് 6 അക്ഷരം)."; $("addAdminErr").hidden = false; return;
     }
     const btn = e.target.querySelector('button[type="submit"]');
     btn.disabled = true; btn.textContent = "ചേർക്കുന്നു...";
     try {
-      const uid = await fb.createDistrictAdminAuthUser(email, pass);
-      await fb.set(fb.ref(fb.db, "admins/" + uid), { role: "district", district, name, email });
+      const uid = await fb.createAuthUserWithPhone(phone, pass);
+      await fb.set(fb.ref(fb.db, "admins/district/" + uid), { district, name, phone });
       $("addAdminForm").reset();
       toast("✅ ജില്ലാ അഡ്മിൻ ചേർത്തു");
       loadAdmins();
@@ -440,6 +502,51 @@
       $("addAdminErr").hidden = false;
     } finally {
       btn.disabled = false; btn.textContent = "അഡ്മിൻ ചേർക്കുക";
+    }
+  });
+
+  // ---------------- MAIN COMMITTEE (owner only) ----------------
+  async function loadMains() {
+    $("mainsTbody").innerHTML = '<tr><td colspan="3" class="loading">ലോഡ് ചെയ്യുന്നു...</td></tr>';
+    try {
+      const snap = await fb.get(fb.ref(fb.db, "admins/main"));
+      mainAdminsCache = snap.val() || {};
+      const list = Object.keys(mainAdminsCache).map(uid => ({ uid, ...mainAdminsCache[uid] }));
+      if (!list.length) { $("mainsTbody").innerHTML = '<tr><td colspan="3" class="loading">ഇതുവരെ മെയിൻ കമ്മിറ്റി അംഗങ്ങൾ ഇല്ല</td></tr>'; return; }
+      $("mainsTbody").innerHTML = list.map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.phone)}</td><td><button class="btn sm danger rmMain" data-uid="${a.uid}" data-name="${esc(a.name)}">നീക്കം ചെയ്യുക</button></td></tr>`).join("");
+      document.querySelectorAll(".rmMain").forEach(btn => btn.addEventListener("click", async () => {
+        if (!confirm(btn.dataset.name + " എന്ന മെയിൻ കമ്മിറ്റി അംഗത്തെ നീക്കം ചെയ്യണോ?")) return;
+        try {
+          await fb.remove(fb.ref(fb.db, "admins/main/" + btn.dataset.uid));
+          toast("🗑️ നീക്കം ചെയ്തു");
+          loadMains();
+        } catch (err) { toast("പിശക്: " + (err.message || err)); }
+      }));
+    } catch (err) {
+      $("mainsTbody").innerHTML = '<tr><td colspan="3" class="loading">പിശക്: ' + esc(err.message || err) + '</td></tr>';
+    }
+  }
+
+  $("addMainForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("addMainErr").hidden = true;
+    const name = $("nm_name").value.trim(), phone = $("nm_phone").value.trim(), pass = $("nm_pass").value;
+    if (!name || !/^[6-9]\d{9}$/.test(phone) || pass.length < 6) {
+      $("addMainErr").textContent = "എല്ലാ കോളങ്ങളും ശരിയായി പൂരിപ്പിക്കുക (10 അക്ക ഫോൺ നമ്പർ, പാസ്‌വേഡ് ചുരുങ്ങിയത് 6 അക്ഷരം)."; $("addMainErr").hidden = false; return;
+    }
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn.disabled = true; btn.textContent = "ചേർക്കുന്നു...";
+    try {
+      const uid = await fb.createAuthUserWithPhone(phone, pass);
+      await fb.set(fb.ref(fb.db, "admins/main/" + uid), { name, phone });
+      $("addMainForm").reset();
+      toast("✅ മെയിൻ കമ്മിറ്റിയിൽ ചേർത്തു");
+      loadMains();
+    } catch (err) {
+      $("addMainErr").textContent = "പിശക്: " + (err.message || err);
+      $("addMainErr").hidden = false;
+    } finally {
+      btn.disabled = false; btn.textContent = "മെയിൻ കമ്മിറ്റിയിൽ ചേർക്കുക";
     }
   });
 

@@ -14,25 +14,18 @@
   <div class="brand"><span class="tri"><i></i><i></i><i></i></span> All Humaidees &middot; അഡ്മിൻ</div>
   <div class="topnav">
     <span class="badge-role" id="roleBadge" hidden></span>
-    <a class="navbtn" href="index.html" style="text-decoration:none;display:inline-block">പൊതു സൈറ്റ്</a>
+    <button class="navbtn" id="myAccountBtn" hidden>എന്റെ അക്കൗണ്ട്</button>
     <button class="navbtn" id="logoutBtn" hidden>ലോഗ് ഔട്ട്</button>
   </div>
 </div>
 
 <div class="wrap">
 
-  <!-- LOGIN -->
+  <!-- NOT LOGGED IN -->
   <section id="loginView">
-    <h1>അഡ്മിൻ ലോഗിൻ</h1>
-    <p class="sub">മെയിൻ കമ്മിറ്റി / ജില്ലാ കമ്മിറ്റി അംഗങ്ങൾക്ക് മാത്രം.</p>
-    <form id="loginForm" class="card">
-      <label>ഇമെയിൽ</label>
-      <input id="l_email" type="email" required autocomplete="username">
-      <label>പാസ്‌വേഡ്</label>
-      <input id="l_pass" type="password" required autocomplete="current-password">
-      <button class="btn" type="submit">ലോഗിൻ</button>
-      <div class="err" id="loginErr" hidden></div>
-    </form>
+    <h1>ലോഗിൻ ആവശ്യമാണ്</h1>
+    <p class="sub">ദയവായി ഹോം പേജിൽ നിന്ന് ലോഗിൻ ചെയ്യുക.</p>
+    <a class="btn" href="index.html" style="display:inline-block;width:auto;padding:12px 24px;text-decoration:none">ഹോം പേജിലേക്ക്</a>
   </section>
 
   <!-- DASHBOARD -->
@@ -44,6 +37,7 @@
       <button class="dtab" data-dtab="announce">അറിയിപ്പ് അയയ്ക്കുക</button>
       <button class="dtab" data-dtab="blood">ബ്ലഡ് ഗ്രൂപ്പ് തിരയൽ</button>
       <button class="dtab" data-dtab="admins" id="adminsTabBtn" hidden>ജില്ലാ അഡ്മിൻമാർ</button>
+      <button class="dtab" data-dtab="mains" id="mainsTabBtn" hidden>മെയിൻ കമ്മിറ്റി</button>
     </div>
 
     <!-- MEMBERS -->
@@ -146,7 +140,7 @@
       </div>
     </div>
 
-    <!-- DISTRICT ADMINS (main only) -->
+    <!-- DISTRICT ADMINS (owner + main) -->
     <div id="dpane-admins" hidden>
       <form id="addAdminForm" class="card">
         <h2 style="margin-top:0">പുതിയ ജില്ലാ അഡ്മിൻ ചേർക്കുക</h2>
@@ -154,18 +148,42 @@
         <input id="na_name" required>
         <label>ജില്ല</label>
         <select id="na_district" required></select>
-        <label>ഇമെയിൽ</label>
-        <input id="na_email" type="email" required>
+        <label>ഫോൺ നമ്പർ</label>
+        <input id="na_phone" type="tel" inputmode="numeric" maxlength="10" required placeholder="10 അക്ക മൊബൈൽ നമ്പർ">
         <label>പാസ്‌വേഡ് <small>(ചുരുങ്ങിയത് 6 അക്ഷരം)</small></label>
         <input id="na_pass" type="text" required minlength="6">
         <button class="btn" type="submit">അഡ്മിൻ ചേർക്കുക</button>
         <div class="err" id="addAdminErr" hidden></div>
       </form>
       <h2>നിലവിലെ ജില്ലാ അഡ്മിൻമാർ</h2>
+      <p class="help">പാസ്‌വേഡ് മറന്നുപോയാൽ, ആ അക്കൗണ്ട് നീക്കം ചെയ്ത് അതേ ജില്ലയ്ക്ക് പുതിയ പാസ്‌വേഡോടെ വീണ്ടും ചേർക്കുക.</p>
       <div class="card" style="overflow:auto">
         <table>
-          <thead><tr><th>പേര്</th><th>ജില്ല</th><th>ഇമെയിൽ</th></tr></thead>
-          <tbody id="adminsTbody"><tr><td colspan="3" class="loading">ലോഡ് ചെയ്യുന്നു...</td></tr></tbody>
+          <thead><tr><th>പേര്</th><th>ജില്ല</th><th>ഫോൺ</th><th></th></tr></thead>
+          <tbody id="adminsTbody"><tr><td colspan="4" class="loading">ലോഡ് ചെയ്യുന്നു...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MAIN COMMITTEE (owner only) -->
+    <div id="dpane-mains" hidden>
+      <form id="addMainForm" class="card">
+        <h2 style="margin-top:0">പുതിയ മെയിൻ കമ്മിറ്റി അംഗം ചേർക്കുക</h2>
+        <label style="margin-top:0">പേര്</label>
+        <input id="nm_name" required>
+        <label>ഫോൺ നമ്പർ</label>
+        <input id="nm_phone" type="tel" inputmode="numeric" maxlength="10" required placeholder="10 അക്ക മൊബൈൽ നമ്പർ">
+        <label>പാസ്‌വേഡ് <small>(ചുരുങ്ങിയത് 6 അക്ഷരം)</small></label>
+        <input id="nm_pass" type="text" required minlength="6">
+        <button class="btn" type="submit">മെയിൻ കമ്മിറ്റിയിൽ ചേർക്കുക</button>
+        <div class="err" id="addMainErr" hidden></div>
+      </form>
+      <h2>നിലവിലെ മെയിൻ കമ്മിറ്റി അംഗങ്ങൾ</h2>
+      <p class="help">പാസ്‌വേഡ് മറന്നുപോയാൽ, ആ അക്കൗണ്ട് നീക്കം ചെയ്ത് പുതിയ പാസ്‌വേഡോടെ വീണ്ടും ചേർക്കുക.</p>
+      <div class="card" style="overflow:auto">
+        <table>
+          <thead><tr><th>പേര്</th><th>ഫോൺ</th><th></th></tr></thead>
+          <tbody id="mainsTbody"><tr><td colspan="3" class="loading">ലോഡ് ചെയ്യുന്നു...</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -181,6 +199,21 @@
   </div>
 </div>
 
+<!-- My account / change password modal -->
+<div class="modalbg" id="accModalBg" hidden>
+  <div class="modal">
+    <div class="modalhead"><h2 style="margin:0">എന്റെ അക്കൗണ്ട്</h2><button class="closex" id="accModalClose">✕</button></div>
+    <form id="accForm">
+      <label style="margin-top:0">പുതിയ പാസ്‌വേഡ് <small>(ചുരുങ്ങിയത് 6 അക്ഷരം)</small></label>
+      <input id="acc_newpass" type="text" required minlength="6">
+      <button class="btn" type="submit">പാസ്‌വേഡ് മാറ്റുക</button>
+      <div class="err" id="accErr" hidden></div>
+    </form>
+  </div>
+</div>
+
+<footer class="siteFooter">by Kannur District Humaidees Committee 2027</footer>
+
 <!-- Hidden print area -->
 <div id="printArea" class="printOnly"></div>
 
@@ -189,6 +222,6 @@
 <script src="data.js"></script>
 <script src="config.js"></script>
 <script type="module" src="firebase-init.js"></script>
-<script src="admin.js?v=2"></script>
+<script src="admin.js?v=3"></script>
 </body>
 </html>

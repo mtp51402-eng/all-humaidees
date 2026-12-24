@@ -36,21 +36,39 @@
     await fb.remove(fb.ref(fb.db, "directory/" + district + "/" + id));
   }
   // /memberAuth/{phone} — ലോഗിൻ പരിശോധനയ്ക്ക് മാത്രം ഉപയോഗിക്കുന്ന, ഫോൺ നമ്പർ key ആയുള്ള
-  // ചെറിയ ഇൻഡെക്സ്. അംഗീകരിച്ച അംഗങ്ങൾക്ക് മാത്രമേ ഇതുണ്ടാവൂ.
+  // ചെറിയ ഇൻഡെക്സ്. രജിസ്റ്റർ ചെയ്യുന്ന സമയത്ത് തന്നെ (pending ആയി) ഇതുണ്ടാക്കും —
+  // അംഗീകാരം കിട്ടുന്നത് വരെ കാത്തിരിക്കാതെ തന്നെ അംഗത്തിന് ലോഗിൻ ചെയ്യാൻ വേണ്ടി.
   async function syncMemberAuth(district, id, rec) {
-    await fb.set(fb.ref(fb.db, "memberAuth/" + rec.phone), { letter: rec.loginLetter || "", district, id, name: rec.name || "" });
+    await fb.set(fb.ref(fb.db, "memberAuth/" + rec.phone), { letter: rec.loginLetter || "", district, id, name: rec.name || "", approval: rec.approval || D.APPROVAL.PENDING });
+  }
+  // /candidates/{district}/{id} — "ഉമേദികൾ" എന്ന പബ്ലിക് പേജിൽ കാണിക്കുന്ന, പേരും
+  // അംഗീകാര നിലയും (ചുവപ്പ്/പച്ച) മാത്രമുള്ള ഏറ്റവും ചെറിയ പബ്ലിക് മിറർ.
+  async function syncCandidateEntry(district, id, rec) {
+    await fb.set(fb.ref(fb.db, "candidates/" + district + "/" + id), { name: rec.name || "", approval: rec.approval || D.APPROVAL.PENDING });
+  }
+  async function removeCandidateEntry(district, id) {
+    await fb.remove(fb.ref(fb.db, "candidates/" + district + "/" + id));
   }
   async function removeMemberAuth(phone) {
     if (!phone) return;
     await fb.remove(fb.ref(fb.db, "memberAuth/" + phone));
   }
 
-  function fillSelect(sel, items, placeholder) {
+  function fillSelect(sel, items, placeholder, selected) {
     sel.innerHTML = "";
     if (placeholder !== undefined) {
       const o = document.createElement("option"); o.value = ""; o.textContent = placeholder; sel.appendChild(o);
     }
-    items.forEach(v => { const o = document.createElement("option"); o.value = v; o.textContent = v; sel.appendChild(o); });
+    items.forEach(v => { const o = document.createElement("option"); o.value = v; o.textContent = v; if (selected !== undefined && v === selected) o.selected = true; sel.appendChild(o); });
+  }
+  function buildRadios(container, items, name, defaultId, disabled) {
+    container.innerHTML = "";
+    items.forEach(it => {
+      const id = name + "_" + it.id;
+      const label = document.createElement("label");
+      label.innerHTML = `<input type="radio" name="${name}" id="${id}" value="${it.id}" ${it.id === defaultId ? "checked" : ""} ${disabled ? "disabled" : ""}> ${esc(it.label)}`;
+      container.appendChild(label);
+    });
   }
 
   // ---------------- AUTH ----------------
@@ -140,7 +158,17 @@
     }
     fillSelect($("m_blood"), D.BLOOD_GROUPS, "എല്ലാം");
     fillSelect($("b_group"), D.BLOOD_GROUPS, "തിരഞ്ഞെടുക്കുക");
+    fillSelect($("m_addrDistrict"), allAddrDistricts(), "എല്ലാം");
     loadAlumni();
+  }
+
+  // എല്ലാ സംസ്ഥാനങ്ങളിലെയും ജില്ലകൾ ഒന്നിച്ച് (ഫിൽട്ടർ ഡ്രോപ്ഡൗണിന്)
+  function allAddrDistricts() {
+    const out = [];
+    Object.keys(D.ADDR_DISTRICTS || {}).forEach(state => {
+      (D.ADDR_DISTRICTS[state] || []).forEach(d => { if (!out.includes(d)) out.push(d); });
+    });
+    return out;
   }
 
   // ---------------- MY ACCOUNT (self password change) ----------------
@@ -204,12 +232,19 @@
   function renderMembers() {
     let list = flatAlumni();
     const fDist = $("m_district").value, fBatch = $("m_batch").value, fAppr = $("m_approval").value,
-      fBlood = $("m_blood").value, fType = $("m_studytype").value, fSearch = $("m_search").value.trim().toLowerCase();
+      fBlood = $("m_blood").value, fType = $("m_studytype").value, fSearch = $("m_search").value.trim().toLowerCase(),
+      fAddrDist = $("m_addrDistrict").value, fLocality = ($("m_locality").value || "").trim().toLowerCase();
     if (fDist) list = list.filter(a => a.district === fDist);
     if (fBatch) list = list.filter(a => String(a.batch) === String(fBatch));
     if (fAppr) list = list.filter(a => a.approval === fAppr);
     if (fBlood) list = list.filter(a => a.bloodGroup === fBlood);
     if (fType) list = list.filter(a => a.studyType === fType);
+    if (fAddrDist) list = list.filter(a => a.addrDistrict === fAddrDist);
+    if (fLocality) list = list.filter(a =>
+      (a.addrTaluk || "").toLowerCase().includes(fLocality) ||
+      (a.localBodyName || "").toLowerCase().includes(fLocality) ||
+      (a.postOffice || "").toLowerCase().includes(fLocality) ||
+      (a.pincode || "").includes(fLocality));
     if (fSearch) list = list.filter(a => (a.name || "").toLowerCase().includes(fSearch) || (a.phone || "").includes(fSearch));
     list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
@@ -234,8 +269,9 @@
     }));
   }
 
-  ["m_district", "m_batch", "m_approval", "m_blood", "m_studytype"].forEach(id => $(id).addEventListener("change", renderMembers));
+  ["m_district", "m_batch", "m_approval", "m_blood", "m_studytype", "m_addrDistrict"].forEach(id => $(id).addEventListener("change", renderMembers));
   $("m_search").addEventListener("input", renderMembers);
+  $("m_locality").addEventListener("input", renderMembers);
 
   // ---------------- MEMBER MODAL ----------------
   function openMemberModal(district, id) {
@@ -279,7 +315,24 @@
         <option value="">-</option>
         ${D.BLOOD_GROUPS.map(b => `<option ${rec.bloodGroup === b ? "selected" : ""}>${esc(b)}</option>`).join("")}
       </select>
-      <label>വിലാസം</label>
+
+      <hr style="margin:18px 0;border:none;border-top:1px solid #e2e2e2">
+      <label style="margin-top:0">വിലാസം</label>
+      <label>സംസ്ഥാനം</label>
+      <select id="mf_addrState" ${canEdit ? "" : "disabled"}><option value="">തിരഞ്ഞെടുക്കുക</option></select>
+      <label>ജില്ല</label>
+      <select id="mf_addrDistrict" ${canEdit ? "" : "disabled"}><option value="">ആദ്യം സംസ്ഥാനം തിരഞ്ഞെടുക്കുക</option></select>
+      <label>താലൂക്ക്</label>
+      <select id="mf_addrTaluk" ${canEdit ? "" : "disabled"}><option value="">ആദ്യം ജില്ല തിരഞ്ഞെടുക്കുക</option></select>
+      <input id="mf_addrTalukText" placeholder="താലൂക്കിന്റെ പേര് ടൈപ്പ് ചെയ്യുക" hidden ${canEdit ? "" : "disabled"}>
+      <label>പഞ്ചായത്ത് / മുനിസിപ്പാലിറ്റി</label>
+      <div class="radiorow" id="mf_localBodyType"></div>
+      <input id="mf_localBodyName" value="${esc(rec.localBodyName || "")}" placeholder="പേര് ടൈപ്പ് ചെയ്യുക" style="margin-top:8px" ${canEdit ? "" : "disabled"}>
+      <div class="grid2">
+        <div><label>പോസ്റ്റ് ഓഫീസ്</label><input id="mf_postOffice" value="${esc(rec.postOffice || "")}" ${canEdit ? "" : "disabled"}></div>
+        <div><label>പിൻകോഡ്</label><input id="mf_pincode" value="${esc(rec.pincode || "")}" inputmode="numeric" maxlength="6" ${canEdit ? "" : "disabled"}></div>
+      </div>
+      <label>വീട്ടുപേര് / പ്രദേശം <small>(ഉണ്ടെങ്കിൽ)</small></label>
       <textarea id="mf_address" ${canEdit ? "" : "disabled"}>${esc(rec.address || "")}</textarea>
       <label>ലോഗിൻ അക്ഷരം <small>(അംഗം ലോഗിൻ ചെയ്യാൻ ഫോണിനൊപ്പം നൽകുന്നത് — മറന്നുപോയാൽ ഇവിടെ നിന്ന് മാറ്റിക്കൊടുക്കാം)</small></label>
       <input id="mf_loginLetter" value="${esc(rec.loginLetter || "")}" ${canEdit ? "" : "disabled"}>
@@ -294,6 +347,43 @@
 
     const studytypeSel = $("mf_studytype");
     if (studytypeSel) studytypeSel.addEventListener("change", () => { $("mf_prevWrap").hidden = studytypeSel.value !== "humaidi_only"; });
+
+    // ---------- വിലാസം: State → District → Taluk/Island (cascading) ----------
+    function setAddrTalukMode(useSelect) {
+      $("mf_addrTaluk").hidden = !useSelect;
+      $("mf_addrTalukText").hidden = useSelect;
+    }
+    function refreshAddrDistrict(selectedDistrict) {
+      const state = $("mf_addrState").value;
+      if (state && D.ADDR_DISTRICTS[state]) {
+        fillSelect($("mf_addrDistrict"), D.ADDR_DISTRICTS[state], "ജില്ല തിരഞ്ഞെടുക്കുക", selectedDistrict || "");
+      } else {
+        $("mf_addrDistrict").innerHTML = '<option value="">ആദ്യം സംസ്ഥാനം തിരഞ്ഞെടുക്കുക</option>';
+      }
+    }
+    function refreshAddrTaluk(selectedTaluk) {
+      const state = $("mf_addrState").value, district = $("mf_addrDistrict").value;
+      if (state === "കേരളം" && district && D.KERALA_TALUKS[district]) {
+        setAddrTalukMode(true);
+        fillSelect($("mf_addrTaluk"), D.KERALA_TALUKS[district], "താലൂക്ക് തിരഞ്ഞെടുക്കുക", selectedTaluk || "");
+      } else if (state === "ലക്ഷദ്വീപ്") {
+        setAddrTalukMode(true);
+        fillSelect($("mf_addrTaluk"), D.LAKSHADWEEP_ISLANDS, "തിരഞ്ഞെടുക്കുക", selectedTaluk || "");
+      } else {
+        setAddrTalukMode(false);
+        $("mf_addrTalukText").value = selectedTaluk || "";
+        $("mf_addrTaluk").innerHTML = '<option value="">ആദ്യം ജില്ല തിരഞ്ഞെടുക്കുക</option>';
+      }
+    }
+    fillSelect($("mf_addrState"), D.ADDR_STATES, "തിരഞ്ഞെടുക്കുക", rec.addrState || "");
+    refreshAddrDistrict(rec.addrDistrict);
+    refreshAddrTaluk(rec.addrTaluk);
+    buildRadios($("mf_localBodyType"), D.LOCAL_BODY_TYPES.map(m => ({ id: m, label: m })), "mf_localBodyType", rec.localBodyType || D.LOCAL_BODY_TYPES[0], !canEdit);
+    if (canEdit) {
+      $("mf_addrState").addEventListener("change", () => { refreshAddrDistrict(); refreshAddrTaluk(); });
+      $("mf_addrDistrict").addEventListener("change", () => { refreshAddrTaluk(); });
+      $("mf_pincode").addEventListener("input", () => { $("mf_pincode").value = $("mf_pincode").value.replace(/\D/g, "").slice(0, 6); });
+    }
 
     if (canEdit) {
       $("memForm").onsubmit = async (e) => {
@@ -312,16 +402,26 @@
           religiousEdu: $("mf_religiousEdu").value.trim(),
           secularEdu: $("mf_secularEdu").value.trim(),
           bloodGroup: $("mf_blood").value,
+          addrState: $("mf_addrState").value,
+          addrDistrict: $("mf_addrDistrict").value,
+          addrTaluk: $("mf_addrTaluk").hidden ? $("mf_addrTalukText").value.trim() : $("mf_addrTaluk").value,
+          localBodyType: (document.querySelector('input[name="mf_localBodyType"]:checked') || {}).value || rec.localBodyType || D.LOCAL_BODY_TYPES[0],
+          localBodyName: $("mf_localBodyName").value.trim(),
+          postOffice: $("mf_postOffice").value.trim(),
+          pincode: $("mf_pincode").value.trim(),
           address: $("mf_address").value.trim(),
           loginLetter: $("mf_loginLetter").value.trim() || rec.loginLetter || ""
         };
         try {
           await fb.update(fb.ref(fb.db, "alumni/" + district + "/" + id), updates);
           alumniCache[district][id] = { ...alumniCache[district][id], ...updates };
+          // memberAuth/candidates എപ്പോഴും സമന്വയിപ്പിക്കുക (pending ആയാലും approved ആയാലും),
+          // directory മാത്രം approved ആയ ശേഷം മതി.
+          if (oldPhone && oldPhone !== updates.phone) await removeMemberAuth(oldPhone);
+          await syncMemberAuth(district, id, alumniCache[district][id]);
+          await syncCandidateEntry(district, id, alumniCache[district][id]);
           if (alumniCache[district][id].approval === "approved") {
             await syncDirectoryEntry(district, id, alumniCache[district][id]);
-            if (oldPhone && oldPhone !== updates.phone) await removeMemberAuth(oldPhone);
-            await syncMemberAuth(district, id, alumniCache[district][id]);
           }
           renderMembers();
           closeMemberModal();
@@ -338,6 +438,7 @@
           alumniCache[district][id].approval = "approved";
           await syncDirectoryEntry(district, id, alumniCache[district][id]);
           await syncMemberAuth(district, id, alumniCache[district][id]);
+          await syncCandidateEntry(district, id, alumniCache[district][id]);
           renderMembers(); closeMemberModal();
           toast("✅ അംഗീകരിച്ചു (ഡയറക്ടറിയിലും ലോഗിനിലും ഉൾപ്പെടുത്തി)");
         } catch (err) { toast("പിശക്: " + (err.message || err)); }
@@ -348,6 +449,7 @@
           await fb.remove(fb.ref(fb.db, "alumni/" + district + "/" + id));
           await removeDirectoryEntry(district, id);
           await removeMemberAuth(rec.phone);
+          await removeCandidateEntry(district, id);
           delete alumniCache[district][id];
           renderMembers(); closeMemberModal();
           toast("🗑️ നീക്കം ചെയ്തു");
@@ -575,7 +677,9 @@
     buildPrintTable("അംഗങ്ങളുടെ പട്ടിക", rows, [
       { key: "name", label: "പേര്" }, { key: "phone", label: "ഫോൺ" }, { key: "district", label: "ജില്ല" },
       { key: "batch", label: "ബാച്ച്" }, { key: "studyTypeLabel", label: "വിഭാഗം" },
-      { key: "bloodGroup", label: "ബ്ലഡ് ഗ്രൂപ്പ്" }, { key: "approvalLabel", label: "നില" }
+      { key: "bloodGroup", label: "ബ്ലഡ് ഗ്രൂപ്പ്" }, { key: "approvalLabel", label: "നില" },
+      { key: "addrDistrict", label: "വിലാസ ജില്ല" }, { key: "addrTaluk", label: "താലൂക്ക്" },
+      { key: "localBodyName", label: "പഞ്ചായത്ത്/മുനി." }, { key: "postOffice", label: "പോസ്റ്റ് ഓഫീസ്" }, { key: "pincode", label: "പിൻകോഡ്" }
     ]);
   });
 

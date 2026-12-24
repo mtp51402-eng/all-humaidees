@@ -4,12 +4,13 @@
   const D = window.AH_DATA;
 
   // ---------- Tabs ----------
-  const tabs = ["gate", "login", "home", "register", "directory", "announce"];
+  const tabs = ["gate", "login", "home", "register", "directory", "announce", "candidates"];
   function showTab(name) {
     tabs.forEach(t => { const el = $("tab-" + t); if (el) el.hidden = (t !== name); });
     document.querySelectorAll(".navbtn[data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
     if (name === "announce") loadAnnouncements();
     if (name === "directory") initDirectoryTab();
+    if (name === "candidates") initCandidatesTab();
     window.scrollTo({ top: 0 });
   }
   document.querySelectorAll(".navbtn[data-tab]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
@@ -40,6 +41,46 @@
   fillSelect($("f_district"), D.DISTRICTS);
   fillSelect($("an_district"), D.DISTRICTS);
   fillSelect($("f_blood"), D.BLOOD_GROUPS);
+  fillSelect($("f_addrState"), D.ADDR_STATES);
+
+  // ---------- വിലാസം: State → District → Taluk/Island (cascading) ----------
+  function resetAddrDistrict() {
+    const sel = $("f_addrDistrict");
+    sel.innerHTML = '<option value="">ആദ്യം സംസ്ഥാനം തിരഞ്ഞെടുക്കുക</option>';
+  }
+  function resetAddrTaluk(placeholder) {
+    const sel = $("f_addrTaluk");
+    sel.innerHTML = '<option value="">' + (placeholder || "ആദ്യം ജില്ല തിരഞ്ഞെടുക്കുക") + '</option>';
+  }
+  function setAddrTalukMode(useSelect) {
+    $("f_addrTaluk").hidden = !useSelect;
+    $("f_addrTalukText").hidden = useSelect;
+    $("f_addrTaluk").required = useSelect;
+    $("f_addrTalukText").required = !useSelect;
+    if (!useSelect) $("f_addrTalukText").value = "";
+  }
+  $("f_addrState").addEventListener("change", () => {
+    const state = $("f_addrState").value;
+    resetAddrDistrict();
+    resetAddrTaluk();
+    setAddrTalukMode(true);
+    if (state && D.ADDR_DISTRICTS[state]) fillSelect($("f_addrDistrict"), D.ADDR_DISTRICTS[state]);
+  });
+  $("f_addrDistrict").addEventListener("change", () => {
+    const state = $("f_addrState").value;
+    const district = $("f_addrDistrict").value;
+    resetAddrTaluk();
+    if (state === "കേരളം" && district && D.KERALA_TALUKS[district]) {
+      setAddrTalukMode(true);
+      fillSelect($("f_addrTaluk"), D.KERALA_TALUKS[district]);
+    } else if (state === "ലക്ഷദ്വീപ്") {
+      setAddrTalukMode(true);
+      fillSelect($("f_addrTaluk"), D.LAKSHADWEEP_ISLANDS);
+    } else {
+      setAddrTalukMode(false);
+    }
+  });
+  $("f_pincode").addEventListener("input", () => { $("f_pincode").value = $("f_pincode").value.replace(/\D/g, "").slice(0, 6); });
 
   function buildRadios(container, items, name, defaultId) {
     container.innerHTML = "";
@@ -52,6 +93,7 @@
   }
   buildRadios($("f_studytype"), D.STUDY_TYPES, "studytype", "dawa");
   buildRadios($("f_marital"), D.MARITAL_STATUS.map(m => ({ id: m, label: m })), "marital", D.MARITAL_STATUS[0]);
+  buildRadios($("f_localBodyType"), D.LOCAL_BODY_TYPES.map(m => ({ id: m, label: m })), "localBodyType", D.LOCAL_BODY_TYPES[0]);
   rebindStudyTypeRadios();
 
   // ================= MEMBER SESSION (ഫോൺ + ലെറ്റർ — ലളിതമായ, ബ്രൗസറിൽ സൂക്ഷിക്കുന്ന സെഷൻ) =================
@@ -65,10 +107,46 @@
   function saveMemberSession(s) { memberSession = s; localStorage.setItem(MKEY, JSON.stringify(s)); }
   function clearMemberSession() { memberSession = null; localStorage.removeItem(MKEY); }
 
+  function renderVerifyBadge() {
+    const badge = $("verifyBadge");
+    const msg = $("homeStatusMsg");
+    if (!badge || !memberSession) return;
+    if (memberSession.approval === D.APPROVAL.APPROVED) {
+      badge.textContent = "✅ വെരിഫൈഡ്";
+      badge.className = "badge-role verified";
+      if (msg) msg.textContent = "നിങ്ങളുടെ വിവരങ്ങൾ അംഗീകരിച്ചു കഴിഞ്ഞു. ഡയറക്ടറിയും അറിയിപ്പുകളും ഇവിടെ നിന്ന് കാണാം.";
+    } else {
+      badge.textContent = "🔴 പരിശോധനയിൽ";
+      badge.className = "badge-role pending";
+      if (msg) msg.textContent = "നിങ്ങളുടെ രജിസ്ട്രേഷൻ ജില്ലാ/മെയിൻ കമ്മിറ്റി ഇപ്പോഴും പരിശോധിച്ചുകൊണ്ടിരിക്കുന്നു. അംഗീകാരം ലഭിച്ചാൽ മുകളിലുള്ള ഈ ബാഡ്ജ് പച്ച നിറത്തിൽ \"വെരിഫൈഡ്\" എന്നായി മാറും.";
+    }
+    badge.hidden = false;
+  }
+
   function enterMemberArea() {
     $("topnav").hidden = false;
     $("homeWelcome").textContent = "സ്വാഗതം, " + (memberSession.name || "");
+    renderVerifyBadge();
     showTab("home");
+    refreshMemberApproval();
+  }
+
+  // ലോഗിൻ ചെയ്തിരിക്കുന്ന സമയത്ത്, കമ്മിറ്റി പിന്നീട് അംഗീകരിച്ചതായി മാറിയിട്ടുണ്ടോ എന്ന് നിശബ്ദമായി പരിശോധിക്കുക
+  // (ബാഡ്ജ് ചുവപ്പിൽ നിന്ന് പച്ചയിലേക്ക് മാറാൻ വേണ്ടി, വീണ്ടും ലോഗിൻ ചെയ്യാതെ തന്നെ)
+  async function refreshMemberApproval() {
+    if (!memberSession || !memberSession.phone) return;
+    try {
+      await waitForFirebase();
+      const fb = window.ahFirebase;
+      const snap = await fb.get(fb.ref(fb.db, "memberAuth/" + memberSession.phone));
+      const rec = snap.val();
+      if (rec && rec.approval && rec.approval !== memberSession.approval) {
+        const wasApproved = memberSession.approval === D.APPROVAL.APPROVED;
+        saveMemberSession({ ...memberSession, approval: rec.approval, name: rec.name || memberSession.name, district: rec.district || memberSession.district });
+        renderVerifyBadge();
+        if (!wasApproved && rec.approval === D.APPROVAL.APPROVED) toast("🎉 നിങ്ങളുടെ അംഗത്വം അംഗീകരിച്ചു!");
+      }
+    } catch (e) { /* ignore — cached status നിലനിർത്തുക */ }
   }
 
   $("logoutBtn").addEventListener("click", async () => {
@@ -116,7 +194,7 @@
       const snap = await fb.get(fb.ref(fb.db, "memberAuth/" + phone));
       const rec = snap.val();
       if (rec && rec.letter === pass) {
-        saveMemberSession({ phone, id: rec.id, district: rec.district, name: rec.name || "" });
+        saveMemberSession({ phone, id: rec.id, district: rec.district, name: rec.name || "", approval: rec.approval || D.APPROVAL.PENDING });
         enterMemberArea();
         return;
       }
@@ -150,6 +228,7 @@
     $("regErr").hidden = true;
     $("err_phone").hidden = true;
     $("err_letter").hidden = true;
+    $("err_addr").hidden = true;
 
     const phone = $("f_phone").value.trim();
     if (!/^[6-9]\d{9}$/.test(phone)) { $("err_phone").hidden = false; $("f_phone").focus(); return; }
@@ -178,6 +257,21 @@
       return;
     }
 
+    const addrState = $("f_addrState").value;
+    const addrDistrict = $("f_addrDistrict").value;
+    const addrTaluk = $("f_addrTaluk").hidden ? $("f_addrTalukText").value.trim() : $("f_addrTaluk").value;
+    const localBodyType = (document.querySelector('input[name="localBodyType"]:checked') || {}).value || D.LOCAL_BODY_TYPES[0];
+    const localBodyName = $("f_localBodyName").value.trim();
+    const postOffice = $("f_postOffice").value.trim();
+    const pincode = $("f_pincode").value.trim();
+
+    if (!addrState || !addrDistrict || !addrTaluk || !localBodyName || !postOffice || !/^\d{6}$/.test(pincode)) {
+      $("err_addr").hidden = false;
+      $("regErr").textContent = "ദയവായി വിലാസ വിവരങ്ങൾ (സംസ്ഥാനം, ജില്ല, താലൂക്ക്, പഞ്ചായത്ത്/മുനിസിപ്പാലിറ്റി പേര്, പോസ്റ്റ് ഓഫീസ്, 6 അക്ക പിൻകോഡ്) പൂർണ്ണമായി നൽകുക.";
+      $("regErr").hidden = false;
+      return;
+    }
+
     const record = {
       name, phone, district,
       batch: Number(batch),
@@ -190,6 +284,7 @@
       religiousEdu: $("f_religiousEdu").value.trim(),
       secularEdu: $("f_secularEdu").value.trim(),
       bloodGroup: $("f_blood").value,
+      addrState, addrDistrict, addrTaluk, localBodyType, localBodyName, postOffice, pincode,
       address: $("f_address").value.trim(),
       loginLetter,
       approval: D.APPROVAL.PENDING,
@@ -204,13 +299,22 @@
       const fb = window.ahFirebase;
       const newRef = fb.push(fb.ref(fb.db, "alumni/" + district));
       await fb.set(newRef, record);
+      // ഉടൻ തന്നെ ലോഗിൻ ചെയ്യാനും (അംഗീകാരം കാത്തിരിക്കെ തന്നെ), പൊതുവായി ജില്ല തിരിച്ച്
+      // ഉമേദികളുടെ പേര് മാത്രം കാണാനും വേണ്ടിയുള്ള രണ്ട് ചെറിയ പബ്ലിക് എൻട്രികൾ:
+      await fb.set(fb.ref(fb.db, "memberAuth/" + phone), { letter: loginLetter, district, id: newRef.key, name, approval: D.APPROVAL.PENDING });
+      await fb.set(fb.ref(fb.db, "candidates/" + district + "/" + newRef.key), { name, approval: D.APPROVAL.PENDING });
+      saveMemberSession({ phone, id: newRef.key, district, name, approval: D.APPROVAL.PENDING });
       $("regForm").reset();
       buildRadios($("f_studytype"), D.STUDY_TYPES, "studytype", "dawa");
       buildRadios($("f_marital"), D.MARITAL_STATUS.map(m => ({ id: m, label: m })), "marital", D.MARITAL_STATUS[0]);
+      buildRadios($("f_localBodyType"), D.LOCAL_BODY_TYPES.map(m => ({ id: m, label: m })), "localBodyType", D.LOCAL_BODY_TYPES[0]);
       rebindStudyTypeRadios();
       $("prevInstWrap").hidden = true;
-      toast("✅ രജിസ്ട്രേഷൻ വിജയകരമായി സമർപ്പിച്ചു! കമ്മിറ്റി അംഗീകരിച്ച ശേഷം നിങ്ങളുടെ ഫോൺ നമ്പറും ഈ അക്ഷരവും നൽകി ലോഗിൻ ചെയ്യാം.");
-      showTab("gate");
+      resetAddrDistrict();
+      resetAddrTaluk();
+      setAddrTalukMode(true);
+      toast("✅ രജിസ്ട്രേഷൻ വിജയകരമായി സമർപ്പിച്ചു! കമ്മിറ്റി അംഗീകാരം കാത്തിരിക്കെ തന്നെ നിങ്ങൾക്ക് ഇപ്പോൾ തന്നെ ലോഗിൻ ചെയ്തിരിക്കാം.");
+      enterMemberArea();
     } catch (err) {
       console.error(err);
       $("regErr").textContent = "പിശക് സംഭവിച്ചു: " + (err && err.message ? err.message : err);
@@ -329,6 +433,39 @@
     $("dir_stat").textContent = list.length + " ഹുമൈദികൾ കണ്ടെത്തി";
     if (!list.length) { $("dir_tbody").innerHTML = '<tr><td colspan="4" class="loading">ആരെയും കണ്ടെത്തിയില്ല</td></tr>'; return; }
     $("dir_tbody").innerHTML = list.map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.phone)}</td><td>${esc(a.address || "-")}</td><td><span class="tag blood">${esc(a.bloodGroup || "-")}</span></td></tr>`).join("");
+  }
+
+  // ---------- ഉമേദികൾ: ജില്ല തിരിച്ച് പേര് മാത്രം (ലോഗിൻ ഇല്ലാതെ തന്നെ ആർക്കും കാണാം) ----------
+  let candInited = false;
+  function initCandidatesTab() {
+    if (candInited) return;
+    candInited = true;
+    fillSelect($("cand_district"), D.DISTRICTS);
+    if (memberSession) $("cand_district").value = memberSession.district || "";
+    $("cand_district").addEventListener("change", loadCandidates);
+    loadCandidates();
+  }
+  async function loadCandidates() {
+    const district = $("cand_district").value;
+    $("cand_listCard").hidden = !district;
+    if (!district) { $("cand_stat").textContent = "ജില്ല തിരഞ്ഞെടുക്കുക"; return; }
+    $("cand_stat").textContent = "ലോഡ് ചെയ്യുന്നു...";
+    try {
+      await waitForFirebase();
+      const fb = window.ahFirebase;
+      const snap = await fb.get(fb.ref(fb.db, "candidates/" + district));
+      const val = snap.val() || {};
+      const list = Object.keys(val).map(id => ({ id, ...val[id] })).sort((a, b) => (a.name || "").localeCompare(b.name || "", "ml"));
+      $("cand_stat").textContent = list.length + " പേർ രജിസ്റ്റർ ചെയ്തിട്ടുണ്ട്";
+      if (!list.length) { $("cand_list").innerHTML = '<p class="help">ഈ ജില്ലയിൽ ഇതുവരെ ആരും രജിസ്റ്റർ ചെയ്തിട്ടില്ല.</p>'; return; }
+      $("cand_list").innerHTML = list.map(c => `
+        <div class="candRow">
+          <span class="candDot ${c.approval === D.APPROVAL.APPROVED ? "verified" : "pending"}"></span>
+          <span>${esc(c.name)}</span>
+        </div>`).join("");
+    } catch (err) {
+      $("cand_stat").textContent = "ലോഡ് ചെയ്യാനായില്ല: " + (err.message || err);
+    }
   }
 
   function printDirectory() {

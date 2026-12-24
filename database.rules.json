@@ -65,8 +65,18 @@
     "memberAuth": {
       "$phone": {
         ".read": true,
-        ".write": "auth != null && (root.child('admins/owner').child(auth.uid).exists() || root.child('admins/main').child(auth.uid).exists() || root.child('admins/district').child(auth.uid).child('district').val() === newData.child('district').val() || (data.exists() && root.child('admins/district').child(auth.uid).child('district').val() === data.child('district').val()))",
-        ".validate": "!newData.exists() || (newData.hasChildren(['letter','district','id']) && newData.child('letter').isString() && newData.child('letter').val().length > 0 && newData.child('letter').val().length <= 10)"
+        ".write": "(!data.exists() && newData.exists() && newData.child('approval').val() === 'pending') || (auth != null && (root.child('admins/owner').child(auth.uid).exists() || root.child('admins/main').child(auth.uid).exists() || root.child('admins/district').child(auth.uid).child('district').val() === newData.child('district').val() || (data.exists() && root.child('admins/district').child(auth.uid).child('district').val() === data.child('district').val())))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['letter','district','id','approval']) && newData.child('letter').isString() && newData.child('letter').val().length > 0 && newData.child('letter').val().length <= 10 && (newData.child('approval').val() === 'pending' || newData.child('approval').val() === 'approved'))"
+      }
+    },
+
+    "candidates": {
+      "$district": {
+        ".read": true,
+        "$id": {
+          ".write": "(!data.exists() && newData.exists() && newData.child('approval').val() === 'pending') || (auth != null && (root.child('admins/owner').child(auth.uid).exists() || root.child('admins/main').child(auth.uid).exists() || root.child('admins/district').child(auth.uid).child('district').val() === $district))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['name','approval']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length < 120 && (newData.child('approval').val() === 'pending' || newData.child('approval').val() === 'approved'))"
+        }
       }
     },
 

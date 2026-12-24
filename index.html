@@ -8,13 +8,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=1">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 
 <div class="bar">
   <div class="brand"><span class="tri"><i></i><i></i><i></i></span> All Humaidees</div>
   <div class="topnav" id="topnav" hidden>
+    <span class="badge-role" id="verifyBadge" hidden></span>
     <button class="navbtn active" data-tab="home">ഹോം</button>
     <button class="navbtn" data-tab="directory">ഹുമൈദി ഡയറക്ടറി</button>
     <button class="navbtn" data-tab="announce">അറിയിപ്പുകൾ</button>
@@ -38,6 +39,10 @@
         <span><b>ലോഗിൻ</b></span>
       </button>
     </div>
+    <p class="help" style="text-align:center;margin-top:16px">
+      രജിസ്റ്റർ ചെയ്തു, അംഗീകാരം കാത്തിരിക്കുകയാണോ?
+      <a href="#" data-goto="candidates">നിങ്ങളുടെ പേര് ലിസ്റ്റിൽ ഉണ്ടോ എന്ന് ഇവിടെ നോക്കൂ</a>.
+    </p>
   </section>
 
   <!-- LOGIN -->
@@ -58,7 +63,7 @@
   <!-- MEMBER HOME (ലോഗിൻ ചെയ്ത ശേഷം) -->
   <section id="tab-home" hidden>
     <h1 id="homeWelcome">സ്വാഗതം</h1>
-    <p class="sub">നിങ്ങളുടെ വിവരങ്ങൾ അംഗീകരിച്ചു കഴിഞ്ഞു. ഡയറക്ടറിയും അറിയിപ്പുകളും ഇവിടെ നിന്ന് കാണാം.</p>
+    <p class="sub" id="homeStatusMsg">നിങ്ങളുടെ വിവരങ്ങൾ അംഗീകരിച്ചു കഴിഞ്ഞു. ഡയറക്ടറിയും അറിയിപ്പുകളും ഇവിടെ നിന്ന് കാണാം.</p>
     <div class="hcards">
       <button class="hcard" data-goto="directory">
         <span class="ic adm">📒</span>
@@ -128,8 +133,37 @@
       <label>ബ്ലഡ് ഗ്രൂപ്പ്</label>
       <select id="f_blood"><option value="">അറിയില്ല / പറയാൻ ആഗ്രഹിക്കുന്നില്ല</option></select>
 
-      <label>വിലാസം</label>
-      <textarea id="f_address" placeholder="വീട്ടുപേര്, സ്ഥലം, പോസ്റ്റ്"></textarea>
+      <hr style="margin:22px 0;border:none;border-top:1px solid #e2e2e2">
+      <label style="margin-top:0">വിലാസം</label>
+
+      <label>സംസ്ഥാനം <span style="color:#c0392b">*</span></label>
+      <select id="f_addrState" required><option value="">തിരഞ്ഞെടുക്കുക</option></select>
+
+      <label>ജില്ല <span style="color:#c0392b">*</span></label>
+      <select id="f_addrDistrict" required><option value="">ആദ്യം സംസ്ഥാനം തിരഞ്ഞെടുക്കുക</option></select>
+
+      <label>താലൂക്ക് <span style="color:#c0392b">*</span></label>
+      <select id="f_addrTaluk" required><option value="">ആദ്യം ജില്ല തിരഞ്ഞെടുക്കുക</option></select>
+      <input id="f_addrTalukText" required placeholder="താലൂക്കിന്റെ പേര് ടൈപ്പ് ചെയ്യുക" hidden>
+
+      <label>പഞ്ചായത്ത് / മുനിസിപ്പാലിറ്റി <span style="color:#c0392b">*</span></label>
+      <div class="radiorow" id="f_localBodyType"></div>
+      <input id="f_localBodyName" required placeholder="പേര് ടൈപ്പ് ചെയ്യുക" style="margin-top:8px">
+
+      <div class="grid2">
+        <div>
+          <label>പോസ്റ്റ് ഓഫീസ് <span style="color:#c0392b">*</span></label>
+          <input id="f_postOffice" required placeholder="പോസ്റ്റ് ഓഫീസിന്റെ പേര്">
+        </div>
+        <div>
+          <label>പിൻകോഡ് <span style="color:#c0392b">*</span></label>
+          <input id="f_pincode" required inputmode="numeric" maxlength="6" placeholder="6 അക്ക പിൻകോഡ്">
+        </div>
+      </div>
+      <div class="err" id="err_addr" hidden>ദയവായി വിലാസ വിവരങ്ങൾ എല്ലാം ശരിയായി പൂരിപ്പിക്കുക (പിൻകോഡ് 6 അക്കം വേണം)</div>
+
+      <label>വീട്ടുപേര് / പ്രദേശം <small>(ഉണ്ടെങ്കിൽ)</small></label>
+      <textarea id="f_address" placeholder="വീട്ടുപേര്, സ്ഥലം"></textarea>
 
       <hr style="margin:22px 0;border:none;border-top:1px solid #e2e2e2">
       <label>നിങ്ങളുടെ ലോഗിൻ പാസ്‌വേഡ് ഉണ്ടാക്കുക <span style="color:#c0392b">*</span></label>
@@ -177,6 +211,22 @@
     </div>
   </section>
 
+  <!-- CANDIDATES: രജിസ്റ്റർ ചെയ്ത, അംഗീകാരം കാത്തിരിക്കുന്ന/അംഗീകരിച്ച എല്ലാവരുടെയും പേര് മാത്രം (ലോഗിൻ ഇല്ലാതെ തന്നെ ആർക്കും കാണാം) -->
+  <section id="tab-candidates" hidden>
+    <h1>ഉമേദികൾ</h1>
+    <p class="sub">രജിസ്റ്റർ ചെയ്ത എല്ലാവരുടെയും പേര് ജില്ല തിരിച്ച് ഇവിടെ കാണാം. <span class="candDot pending" style="margin:0 4px 0 0"></span>ചുവപ്പ് = അംഗീകാരം കാത്തിരിക്കുന്നു, <span class="candDot verified" style="margin:0 4px 0 6px"></span>പച്ച = വെരിഫൈഡ്.</p>
+    <div class="filters">
+      <div class="full">
+        <label style="margin-top:0">ജില്ല തിരഞ്ഞെടുക്കുക</label>
+        <select id="cand_district"><option value="">തിരഞ്ഞെടുക്കുക</option></select>
+      </div>
+    </div>
+    <div class="statline" id="cand_stat"></div>
+    <div class="card" id="cand_listCard" hidden>
+      <div id="cand_list"></div>
+    </div>
+  </section>
+
   <!-- ANNOUNCEMENTS -->
   <section id="tab-announce" hidden>
     <h1>അറിയിപ്പുകൾ</h1>
@@ -205,7 +255,7 @@
 <script src="data.js"></script>
 <script src="config.js"></script>
 <script type="module" src="firebase-init.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 <script src="pwa.js"></script>
 </body>
 </html>

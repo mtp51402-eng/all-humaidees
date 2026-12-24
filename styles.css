@@ -56,6 +56,13 @@ tr:hover{background:#f3faf7}
 .err{color:var(--danger);font-size:.85rem;margin-top:6px}
 .help{color:var(--muted);font-size:.82rem;margin-top:4px}
 .badge-role{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:8px;padding:3px 9px;font-size:.76rem;font-weight:700}
+.badge-role.pending{background:#fdecea;color:#c0392b}
+.badge-role.verified{background:#e6f4ea;color:#1e7e34}
+.candDot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:8px;flex:none}
+.candDot.pending{background:#c0392b}
+.candDot.verified{background:#1e7e34}
+.candRow{display:flex;align-items:center;padding:9px 4px;border-bottom:1px solid #eee}
+.candRow:last-child{border-bottom:none}
 .loading{text-align:center;color:var(--muted);padding:30px 0}
 .annote{border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;background:#fff}
 .annote .scope{font-size:.74rem;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.03em}

@@ -6,7 +6,7 @@
 <title>അഡ്മിൻ — All Humaidees</title>
 <meta name="theme-color" content="#145044">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=1">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 
@@ -71,6 +71,14 @@
               <option value="dawa">ദഅ്‌വ മുതൽ</option>
               <option value="humaidi_only">ഹുമൈദി മാത്രം</option>
             </select>
+          </div>
+          <div>
+            <label style="margin-top:0">വിലാസ ജില്ല (സംസ്ഥാന ജില്ല)</label>
+            <select id="m_addrDistrict"><option value="">എല്ലാം</option></select>
+          </div>
+          <div>
+            <label style="margin-top:0">താലൂക്ക് / പഞ്ചായത്ത് / പോസ്റ്റ് ഓഫീസ്</label>
+            <input id="m_locality" placeholder="താലൂക്ക്, പഞ്ചായത്ത്/മുനിസിപ്പാലിറ്റി, പോസ്റ്റ് ഓഫീസ്...">
           </div>
           <div class="full">
             <label style="margin-top:0">പേര് / ഫോൺ തിരയുക</label>
@@ -222,6 +230,6 @@
 <script src="data.js"></script>
 <script src="config.js"></script>
 <script type="module" src="firebase-init.js"></script>
-<script src="admin.js?v=3"></script>
+<script src="admin.js?v=4"></script>
 </body>
 </html>

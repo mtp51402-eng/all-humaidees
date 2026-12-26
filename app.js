@@ -59,6 +59,7 @@
     $("f_addrTalukText").required = !useSelect;
     if (!useSelect) $("f_addrTalukText").value = "";
   }
+
   $("f_addrState").addEventListener("change", () => {
     const state = $("f_addrState").value;
     resetAddrDistrict();

@@ -1,7 +1,7 @@
-const CACHE = "all-humaidees-v4";
+const CACHE = "all-humaidees-v6";
 const ASSETS = [
-  "index.html", "admin.html", "styles.css?v=2", "data.js", "config.js",
-  "app.js?v=4", "admin.js?v=4", "pwa.js", "manifest.webmanifest",
+  "index.html", "admin.html", "styles.css?v=2", "data.js?v=2", "config.js?v=2",
+  "app.js?v=5", "admin.js?v=5", "pwa.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png"
 ];
 
